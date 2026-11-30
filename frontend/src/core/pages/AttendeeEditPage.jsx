@@ -30,7 +30,7 @@ import {
   EditIcon,
   MovieIcon
 } from '../components/common/Icons';
-import { attendeeLabel } from '../utils/attendeeDisplay';
+import { attendeeLabel, delegateLabelOf } from '../utils/attendeeDisplay';
 
 const DEFAULT_FAQS = [
   {
@@ -319,7 +319,7 @@ export default function AttendeeEditPage() {
   };
 
   const isIssued = Boolean(attendee?.qr_token || attendee?.status === 'badge_issued');
-  const serialNo = attendee?.serial_no || ('KB26-' + String(id).padStart(4, '0'));
+  const serialNo = delegateLabelOf(attendee ? { ...attendee, attendee_id: attendee.attendee_id || id } : { attendee_id: id });
 
   return (
     <div className="fc-registration-create-page animate-fade-in" style={{ paddingBottom: '80px', maxWidth: '1100px', margin: '0 auto' }}>

@@ -21,7 +21,7 @@ import {
   CloseIcon, 
   PrintIcon 
 } from '../common/Icons';
-import { attendeeLabel } from '../../utils/attendeeDisplay';
+import { attendeeLabel, delegateLabelOf } from '../../utils/attendeeDisplay';
 
 export default function AssignQrModal({ 
   open, 
@@ -239,8 +239,7 @@ export default function AssignQrModal({
   const filteredCandidates = (serverMatches ?? attendees).filter(a => {
     if (serverMatches || !attendeeSearch.trim()) return true;
     const q = attendeeSearch.toLowerCase();
-    const cd = typeof a.custom_data === 'string' ? (() => { try { return JSON.parse(a.custom_data); } catch { return {}; } })() : (a.custom_data || {});
-    const serial = (a.serial_no || cd.serial_no || ('KB26-' + a.attendee_id)).toLowerCase();
+    const serial = delegateLabelOf(a).toLowerCase();
     return (
       (a.name || '').toLowerCase().includes(q) ||
       (a.phone || '').toLowerCase().includes(q) ||
@@ -397,7 +396,7 @@ export default function AssignQrModal({
                         </span>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--fc-text-secondary)', marginTop: '3px' }}>
-                        {selectedAttendee.serial_no || ('KB26-' + selectedAttendee.attendee_id)} • Phone: {selectedAttendee.phone || '—'}
+                        {delegateLabelOf(selectedAttendee)} • Phone: {selectedAttendee.phone || '—'}
                       </div>
                     </div>
                     <button
@@ -422,7 +421,7 @@ export default function AssignQrModal({
                     <div style={{ position: 'relative', marginBottom: '8px' }}>
                       <input 
                         type="text"
-                        placeholder="Search attendee by name, phone, email, or #KB26-0021..."
+                        placeholder="Search attendee by name, phone, email or delegate label..."
                         value={attendeeSearch}
                         onChange={(e) => setAttendeeSearch(e.target.value)}
                         style={{
@@ -462,7 +461,7 @@ export default function AssignQrModal({
                           <div>
                             <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--fc-text-main)' }}>{attendeeLabel(a)}</span>
                             <span style={{ fontSize: '0.74rem', color: 'var(--fc-text-muted)', marginLeft: '6px' }}>
-                              ({a.serial_no || ('KB26-' + a.attendee_id)})
+                              ({delegateLabelOf(a)})
                             </span>
                           </div>
                           <span style={{

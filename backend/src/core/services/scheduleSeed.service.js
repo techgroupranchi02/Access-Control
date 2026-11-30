@@ -83,6 +83,23 @@ const findShow = async (eventId, show) => (await query(
 ))[0] || null;
 
 /**
+ * Give the festival this time zone for show times (showWindows.service.js), only if it has none.
+ * @returns {Promise<boolean>} true when it was set
+ */
+async function setTimezoneIfMissing(eventId, timezone) {
+  const rows = await query('SELECT settings_json FROM audience_settings WHERE event_id = ? LIMIT 1', [eventId]);
+  let settings = rows[0]?.settings_json || {};
+  if (typeof settings === 'string') { try { settings = JSON.parse(settings); } catch { settings = {}; } }
+  if (settings.timezone) return false;
+  settings.timezone = timezone;
+  await query(`
+    INSERT INTO audience_settings (event_id, settings_json) VALUES (?, ?)
+    ON DUPLICATE KEY UPDATE settings_json = VALUES(settings_json), updated_at = CURRENT_TIMESTAMP
+  `, [eventId, JSON.stringify(settings)]);
+  return true;
+}
+
+/**
  * Apply one schedule to one festival (each item once).
  * @returns {Promise<{ changed: number, pending: number, created: string[] }>}
  */
@@ -94,19 +111,9 @@ async function applySchedule(data, eventId) {
   let pending = 0;
   const created = [];
 
-  // The festival's time zone for show times (showWindows.service.js): set once, only if it has none
+  // The festival's time zone for show times: set once, only if it has none
   if (data.timezone && !done.has('setting:timezone')) {
-    const rows = await query('SELECT settings_json FROM audience_settings WHERE event_id = ? LIMIT 1', [eventId]);
-    let settings = rows[0]?.settings_json || {};
-    if (typeof settings === 'string') { try { settings = JSON.parse(settings); } catch { settings = {}; } }
-    if (!settings.timezone) {
-      settings.timezone = data.timezone;
-      await query(`
-        INSERT INTO audience_settings (event_id, settings_json) VALUES (?, ?)
-        ON DUPLICATE KEY UPDATE settings_json = VALUES(settings_json), updated_at = CURRENT_TIMESTAMP
-      `, [eventId, JSON.stringify(settings)]);
-      changed++;
-    }
+    if (await setTimezoneIfMissing(eventId, data.timezone)) changed++;
     await mark('setting:timezone');
   }
 
@@ -176,4 +183,4 @@ async function applySchedulesForEvent(eventId) {
   return total;
 }
 
-module.exports = { readScheduleFile, listScheduleFiles, applySchedule, applySchedulesForEvent, eventsForKashishEvent, ensureSeedLog, DATA_DIR };
+module.exports = { readScheduleFile, listScheduleFiles, applySchedule, applySchedulesForEvent, eventsForKashishEvent, ensureSeedLog, setTimezoneIfMissing, DATA_DIR, SHOW_TYPES };

@@ -10,6 +10,7 @@ const { fetchAllKashishVotes } = require('../services/kashish-api.service');
 const { recalculateScores } = require('./audience.controller');
 const kashishExternal = require('../services/kashishExternalVotes.service');
 const showWindows = require('../services/showWindows.service');
+const { csvCell } = require('../utils/csv');
 
 
 /**
@@ -535,12 +536,6 @@ const VOTE_GROUP_LABELS = {
   outside_period: 'Outside voting period', other: 'Other', removed: 'Not in this event'
 };
 
-// A cell a spreadsheet would run as a formula (=, @, or + / - not followed by a digit) is kept as text
-function csvCell(value) {
-  let v = value === null || value === undefined ? '' : String(value);
-  if (/^[=@\t\r]/.test(v) || /^[+-](?![\d\s])/.test(v)) v = `'${v}`;
-  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-}
 
 async function listExternalVotes(req, res) {
   try {

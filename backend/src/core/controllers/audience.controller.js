@@ -15,6 +15,7 @@ const { query, getConnection } = require('../../config/database');
 const { getEventId } = require('../utils/eventId');
 const { PREBUILT_TEMPLATES, getAvailableTemplates, getTemplateByKey } = require('../services/registration-form-templates');
 const qrCredential = require('../services/qrCredential.service');
+const { prefixFor, prefixesFor, clearPrefixCache, delegateLabel, cleanPrefix } = require('../services/delegateLabel.service');
 const qrPrintLog = require('../services/qrPrintLog.service');
 const cardPdf = require('../services/cardPdf.service');
 const showWindows = require('../services/showWindows.service');
@@ -312,7 +313,9 @@ async function getAudienceSettings(req, res) {
       festival_logo_url: festivalImageUrl(fest.film_festival_logo_image_name || fest.film_festival_logo),
       // Show times are read in this zone (the festival's own setting, else FESTIVAL_TIMEZONE, else the server's)
       timezone_effective: showWindows.resolveTimeZone(config),
-      timezone_server: showWindows.serverTimeZone()
+      timezone_server: showWindows.serverTimeZone(),
+      // Delegate label prefix when the setting is empty: made from the festival's name and year (delegateLabel.service.js)
+      delegate_label_prefix_default: (await prefixesFor(eventId)).derived
     };
 
     res.json({ success: true, settings: config });
@@ -329,7 +332,16 @@ async function updateAudienceSettings(req, res) {
   try {
     const eventId = getEventId(req);
     // festival_name is derived from events.name on read; don't persist a copy that can go stale
-    const { festival_name: _ignoredName, festival_banner_url: _b, festival_logo_url: _l, timezone_effective: _te, timezone_server: _ts, ...settings } = req.body || {};
+    const { festival_name: _ignoredName, festival_banner_url: _b, festival_logo_url: _l, timezone_effective: _te, timezone_server: _ts, delegate_label_prefix_default: _dp, ...settings } = req.body || {};
+    // Delegate label prefix (e.g. KB26): letters and digits, up to 12; empty = made from the festival's name and year
+    if (settings.delegate_label_prefix !== undefined) {
+      const raw = String(settings.delegate_label_prefix ?? '').trim();
+      const prefix = cleanPrefix(raw);
+      if (raw && (prefix !== raw.toUpperCase() || !prefix)) {
+        return res.status(400).json({ error: 'The delegate label prefix can only contain letters and numbers (up to 12), e.g. KB26.' });
+      }
+      if (prefix) settings.delegate_label_prefix = prefix; else delete settings.delegate_label_prefix;
+    }
     if (settings.timezone !== undefined) {
       const tz = typeof settings.timezone === 'string' ? settings.timezone.trim() : '';
       if (tz && !showWindows.isValidTimeZone(tz)) return res.status(400).json({ error: `Unknown time zone "${tz}".` });
@@ -377,6 +389,7 @@ async function updateAudienceSettings(req, res) {
       VALUES (?, ?)
       ON DUPLICATE KEY UPDATE settings_json = VALUES(settings_json), updated_at = CURRENT_TIMESTAMP
     `, [eventId, JSON.stringify(settings)]);
+    clearPrefixCache(eventId);
 
     // Window offsets, voting period or source may have changed: re-check stored Kashish votes now
     if (settings.kashish_event_id) {
@@ -867,7 +880,7 @@ async function performScreeningCheckin(req, res) {
 
       if (!targetAttendeeId && rawToken) {
         // Credentials: scanned QR payload or typed 6-digit badge serial, scoped to this event (ADR 0001).
-        // The KB26-xxxx delegate label and raw attendee ids are not accepted as credentials.
+        // The delegate label (e.g. KB26-0275) and raw attendee ids are not accepted as credentials.
         const resolved = await qrCredential.resolveAttendee(eventId, rawToken);
         if (resolved && resolved.lost) {
           return res.status(403).json({ error: qrCredential.lostBadgeMessage(resolved.lost_at), status: 'lost' });
@@ -1148,7 +1161,7 @@ async function listAttendance(req, res) {
       ]);
 
       const attendeeId = result.insertId;
-      const serialNo = 'KB26-' + String(attendeeId).padStart(4, '0');
+      const serialNo = delegateLabel(await prefixFor(eventId), attendeeId);
       customData.serial_no = serialNo;
       await query('UPDATE saas_attendees SET custom_data = ? WHERE attendee_id = ?', [JSON.stringify(customData), attendeeId]);
 
@@ -1239,10 +1252,11 @@ async function listAttendance(req, res) {
       if (typeof cd === 'string') {
         try { cd = JSON.parse(cd); } catch { }
       }
+      const labelPrefix = await prefixFor(eventId);
       const attendee = {
         ...row,
         custom_data: cd || {},
-        serial_no: cd?.serial_no || ('KB26-' + String(row.attendee_id).padStart(4, '0')),
+        serial_no: cd?.serial_no || delegateLabel(labelPrefix, row.attendee_id),
         badge_serial: await qrCredential.getBadgeSerial(row.attendee_id),
         lost_badges: await (async () => {
           const lost = await qrCredential.getLostBadges(getEventId(req), row.attendee_id);
@@ -1311,7 +1325,7 @@ async function listAttendance(req, res) {
       if (updatedCustomData.pass_type && !isDayPass(updatedCustomData.pass_type)) updatedCustomData.pass_days = [];
 
       if (!updatedCustomData.serial_no) {
-        updatedCustomData.serial_no = 'KB26-' + String(attendeeId).padStart(4, '0');
+        updatedCustomData.serial_no = delegateLabel(await prefixFor(eventId), attendeeId);
       }
 
       // A sent category is checked against the festival's own; none sent keeps the stored one
@@ -1499,7 +1513,7 @@ async function listAttendance(req, res) {
       if (typeof cd === 'string') {
         try { cd = JSON.parse(cd); } catch { }
       }
-      const serialNo = cd?.serial_no || ('KB26-' + String(attendeeId).padStart(4, '0'));
+      const serialNo = cd?.serial_no || delegateLabel(await prefixFor(eventId), attendeeId);
 
       res.json({
         success: true,
@@ -1767,6 +1781,7 @@ async function listAttendance(req, res) {
 
       const rows = await query(sql, params);
 
+      const labelPrefix = await prefixFor(eventId);
       const qrs = (rows || []).map(r => {
         let cd = r.attendee_custom_data;
         if (typeof cd === 'string') {
@@ -1782,7 +1797,7 @@ async function listAttendance(req, res) {
           lost_at: r.lost_at || null,
           attendee_id: r.attendee_id,
           attendee_name: r.attendee_name,
-          attendee_serial: cd?.serial_no || (r.attendee_id ? ('KB26-' + String(r.attendee_id).padStart(4, '0')) : null),
+          attendee_serial: cd?.serial_no || delegateLabel(labelPrefix, r.attendee_id),
           attendee_category: r.delegate_category,
           created_at: r.created_at,
           updated_at: r.updated_at
@@ -1865,7 +1880,7 @@ async function listAttendance(req, res) {
         if (typeof cd === 'string') {
           try { cd = JSON.parse(cd); } catch { }
         }
-        const serialNo = cd?.serial_no || ('KB26-' + String(row.attendee_id).padStart(4, '0'));
+        const serialNo = cd?.serial_no || delegateLabel(await prefixFor(eventId), row.attendee_id);
         return res.json({
           success: true,
           valid: false,
@@ -1963,7 +1978,7 @@ async function listAttendance(req, res) {
         if (typeof ocd === 'string') {
           try { ocd = JSON.parse(ocd); } catch { }
         }
-        const otherSerial = ocd?.serial_no || (other.attendee_id ? 'KB26-' + String(other.attendee_id).padStart(4, '0') : '');
+        const otherSerial = ocd?.serial_no || delegateLabel(await prefixFor(eventId), other.attendee_id) || '';
         return res.status(400).json({
           error: `Badge ${displayCode} is already assigned to another delegate: "${other.attendee_id ? labelOf(other) : 'unknown'}" (${otherSerial}). Please scan or enter an unassigned badge.`
         });
@@ -1983,7 +1998,7 @@ async function listAttendance(req, res) {
         try { cd = JSON.parse(cd); } catch { }
       }
       if (!cd || typeof cd !== 'object') cd = {};
-      const serialNo = cd?.serial_no || ('KB26-' + String(attendeeId).padStart(4, '0'));
+      const serialNo = cd?.serial_no || delegateLabel(await prefixFor(eventId), attendeeId);
       cd.serial_no = serialNo;
       cd.physical_qr_code = displayCode;
 
@@ -2044,8 +2059,10 @@ async function listAttendance(req, res) {
         sa.registration_type,
         sa.custom_data,
         (SELECT COUNT(DISTINCT sc.screening_block_id) FROM screening_checkins sc WHERE sc.attendee_id = sa.attendee_id) AS screenings_attended,
-        (SELECT sq.serial_no FROM saas_qr sq WHERE sq.attendee_id = sa.attendee_id AND sq.serial_no IS NOT NULL AND sq.is_lost = 0 ORDER BY sq.qr_id DESC LIMIT 1) AS badge_serial,
-        (SELECT sq.sequence_no FROM saas_qr sq WHERE sq.attendee_id = sa.attendee_id AND sq.is_lost = 0 ORDER BY sq.qr_id DESC LIMIT 1) AS badge_sequence,
+        -- Newest badge via MAX(qr_id): "ORDER BY qr_id DESC LIMIT 1" made MySQL scan saas_qr backwards for every
+        -- delegate (6.4 s for BISFF's 2,033 delegates; 47 ms this way, same results)
+        (SELECT sq.serial_no FROM saas_qr sq WHERE sq.qr_id = (SELECT MAX(sq2.qr_id) FROM saas_qr sq2 WHERE sq2.attendee_id = sa.attendee_id AND sq2.serial_no IS NOT NULL AND sq2.is_lost = 0)) AS badge_serial,
+        (SELECT sq.sequence_no FROM saas_qr sq WHERE sq.qr_id = (SELECT MAX(sq2.qr_id) FROM saas_qr sq2 WHERE sq2.attendee_id = sa.attendee_id AND sq2.is_lost = 0)) AS badge_sequence,
         (SELECT COUNT(*) FROM saas_qr sq WHERE sq.attendee_id = sa.attendee_id AND sq.is_lost = 1) AS lost_badge_count
       FROM saas_attendees sa
       LEFT JOIN audience_categories ac ON (ac.code = sa.delegate_category OR ac.name = sa.delegate_category) AND ac.event_id = sa.event_id
@@ -2054,7 +2071,7 @@ async function listAttendance(req, res) {
       const params = [eventId];
 
       if (search) {
-        // Extract possible attendee ID from formats like "KB26-0275" or numeric input
+        // Extract a possible attendee ID from a delegate label such as "KB26-0275" or plain digits
         const numMatch = search.match(/\d+$/) || search.match(/(\d+)/);
         const parsedId = numMatch ? (parseInt(numMatch[1] || numMatch[0], 10) || 0) : (parseInt(search, 10) || 0);
 
@@ -2098,6 +2115,7 @@ async function listAttendance(req, res) {
       params.push(limit);
 
       const rawAttendees = await query(sql, params);
+      const labelPrefix = await prefixFor(eventId);
       const attendees = rawAttendees.map(row => {
         let cd = row.custom_data;
         if (typeof cd === 'string') {
@@ -2106,7 +2124,7 @@ async function listAttendance(req, res) {
         return {
           ...row,
           custom_data: cd,
-          serial_no: cd?.serial_no || ('KB26-' + String(row.attendee_id).padStart(4, '0')),
+          serial_no: cd?.serial_no || delegateLabel(labelPrefix, row.attendee_id),
           pass_type: cd?.pass_type || 'Full-Festival Pass',
           pass_days: cd?.pass_days || ['All Days'],
           // Desk entry with only a mobile, waiting for the paper form (clears once name + email are saved)
@@ -2871,7 +2889,7 @@ async function listAttendance(req, res) {
       //    - scanned badge QR (UUID) is sufficient on its own;
       //    - typed 6-digit badge number (or legacy printed code) also needs the last 4 digits
       //      of the registered mobile number.
-      //    KB26-xxxx labels, attendee ids and phone-only lookups are not accepted.
+      //    Delegate labels, attendee ids and phone-only lookups are not accepted.
       const cleanBadgeStr = qrCredential.normalizeCredential(badge_number);
       if (!cleanBadgeStr) {
         return res.status(400).json({ error: 'Please scan your badge QR or enter the 6-digit badge number printed on it.' });

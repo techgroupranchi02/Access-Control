@@ -1,0 +1,17 @@
+{
+  "_about": "Input for importing the retired festease app's data (festeaseImport.service.js, docs/adr/0010-festease-data-import.md). No festival id here: every festease row carries its own event_id.",
+  "timezone": "Asia/Kolkata",
+  "default_block_type": "short_block",
+  "block_type_rules": [
+    { "pattern": "ceremony", "type": "gala" },
+    { "pattern": "masterclass|talk|panel|workshop", "type": "panel" }
+  ],
+  "venue_aliases": {
+    "Jain Knowledgeum Academy": "Knowledgeum",
+    "NMKRV (Shashwathi)": "NMKRV - Shashwathy",
+    "RV University": "RVU",
+    "Alliance Française de Bangalore": "Alliance Francaise - Byrappa Hall",
+    "BIC": "Bengaluru International Centre",
+    "Goethe Institut / Max Mueller Bhavan": "Goethe Institute"
+  }
+}

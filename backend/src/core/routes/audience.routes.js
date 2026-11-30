@@ -12,6 +12,7 @@ const { requirePermission, requireAnyPermission, requireModule, requireEventId, 
 // Settings › Audience › Screenings: full audience settings, or Manage Screenings alone (e.g. a Volunteer Manager group)
 const canManageScreenings = requireAnyPermission(['audience:manage_settings', 'audience:manage_screenings']);
 const audienceController = require('../controllers/audience.controller');
+const venueEntriesController = require('../controllers/venueEntries.controller');
 const {
   publicVoteIpLimiter,
   publicVoteBadgeLimiter,
@@ -53,6 +54,9 @@ attendanceRouter.use(requireModule('audience'));
 
 attendanceRouter.post('/scan', requirePermission('attendance:scan_checkin'), staffCredentialLimiter, audienceController.performScreeningCheckin);
 attendanceRouter.get('/logs', requirePermission('attendance:view'), audienceController.listAttendance);
+// Venue entries (a venue and a time, no show): imported festease gate check-ins (docs/adr/0010)
+attendanceRouter.get('/venue-entries', requirePermission('attendance:view'), venueEntriesController.listVenueEntries);
+attendanceRouter.get('/venue-entries/export', requirePermission('attendance:export'), venueEntriesController.exportVenueEntries);
 
 // ── 3. Voting & Results Router (/api/voting) ──────────────────────────────────
 const votingRouter = express.Router();

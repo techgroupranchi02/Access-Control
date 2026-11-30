@@ -26,6 +26,7 @@ import {
   LockIcon
 } from '../components/common/Icons';
 import { attendeeLabel } from '../utils/attendeeDisplay';
+import VenueEntries from '../components/attendance/VenueEntries';
 
 /** '13:45' → '1:45 PM' */
 function clock(hhmm) {
@@ -870,6 +871,9 @@ export default function AttendancePage() {
           </div>
 
         </div>
+
+        {/* Venue entries (a venue and a time, no show): shown only when the festival has some */}
+        <VenueEntries />
       </div>
     );
   }

@@ -42,6 +42,7 @@ const MIGRATION_SCRIPTS = [
   path.resolve(__dirname, '032_custom_group_audit.js'),
   path.resolve(__dirname, '033_ensure_reviews_and_module_settings.js'),
   path.resolve(__dirname, '034_kashish_sync_logs_index.js'),
+  path.resolve(__dirname, '034a_import_festease_data.js'), // must run before 035 (festease tables)
   path.resolve(__dirname, '035_drop_unused_tables.js'),
   path.resolve(__dirname, '036_drop_unused_columns.js'),
   path.resolve(__dirname, '037_drop_redundant_indexes.js'),

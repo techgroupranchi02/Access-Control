@@ -77,4 +77,37 @@ async function venueBelongsToEvent(eventId, venueId) {
   return (await venueNameMap(eventId)).has(venueId);
 }
 
-module.exports = { venueColumns, listEventVenues, venueNameMap, venueBelongsToEvent };
+/** A venue name for display and comparison: trimmed, inner runs of spaces collapsed. */
+const tidyVenueName = (name) => String(name || '').replace(/\s+/g, ' ').trim();
+
+/** Comparison key for venue names: tidied and lower-cased. */
+const venueNameKey = (name) => tidyVenueName(name).toLowerCase();
+
+/**
+ * The festival's venue with this name (ignoring case and repeated spaces), created when missing.
+ * Writes whichever columns the table has (event_id and/or the film festival id; capacity keeps its default).
+ * @returns {Promise<number|null>} the venue id, or null when the table can't hold venues
+ */
+async function ensureVenue(eventId, name) {
+  const cols = await venueColumns();
+  const clean = tidyVenueName(name);
+  if (!cols || !clean) return null;
+  const existing = (await listEventVenues(eventId)).find((v) => venueNameKey(v.name) === venueNameKey(clean));
+  if (existing) return Number(existing.id);
+  const fields = [cols.name];
+  const values = [clean.slice(0, 100)];
+  if (cols.event) { fields.push(cols.event); values.push(eventId); }
+  if (cols.festival) {
+    const filmFestivalId = await getFilmFestivalId(eventId);
+    if (!cols.event && !filmFestivalId) return null;
+    fields.push(cols.festival);
+    values.push(filmFestivalId);
+  }
+  const result = await query(
+    `INSERT INTO venues (${fields.map((f) => `\`${f}\``).join(', ')}) VALUES (${fields.map(() => '?').join(', ')})`,
+    values
+  );
+  return Number(result.insertId);
+}
+
+module.exports = { venueColumns, listEventVenues, venueNameMap, venueBelongsToEvent, ensureVenue, tidyVenueName, venueNameKey };

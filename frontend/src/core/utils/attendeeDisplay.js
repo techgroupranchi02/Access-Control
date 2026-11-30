@@ -63,9 +63,22 @@ export function isValidMobile(value) {
 }
 
 /**
+ * The delegate label ("KB26-0275"): the API sends it as serial_no, built from the festival's prefix
+ * (Settings › Audience, else the festival's name and year; delegateLabel.service.js). Falls back to the
+ * delegate number, never to another festival's prefix.
+ */
+export function delegateLabelOf(a) {
+  if (!a) return '';
+  let cd = a.custom_data;
+  if (typeof cd === 'string') { try { cd = JSON.parse(cd); } catch { cd = null; } }
+  return a.serial_no || cd?.serial_no || (a.attendee_id ? `#${String(a.attendee_id).padStart(4, '0')}` : '');
+}
+
+/**
  * How the delegate registered, from saas_attendees.registration_type:
  * Laravel's public form writes 'online' / 'guest_online'; the FestiPlus desk writes 'desk'.
- * Older rows use 'Pre-Registered' / 'On-Spot' / 'spot'. Anything else is shown as stored.
+ * Older rows use 'Pre-Registered' / 'On-Spot' / 'spot'; people imported from festease's uploaded list are
+ * 'uploaded_list' (docs/adr/0010). Anything else is shown as stored.
  */
 export function registrationSourceLabel(type) {
   const t = String(type || '').trim();
@@ -75,5 +88,6 @@ export function registrationSourceLabel(type) {
   if (key === 'guestonline') return 'Online (guest)';
   if (key === 'desk' || key === 'onspot' || key === 'spot') return 'On spot (desk)';
   if (key === 'kashishsync') return 'Kashish import';
+  if (key === 'uploadedlist') return 'Pre-registration list';
   return t.replace(/[_-]+/g, ' ');
 }

@@ -10,7 +10,7 @@
  *                 reused (ADR 0001, Amendment 3). Display only, NOT a credential.
  *
  * Legacy rows from other services (BISFF2026-…, ZDFC2026-…, Laravel UUIDs without serial)
- * still resolve by exact `qr_data`. The delegate label `KB26-xxxx` and raw attendee ids are
+ * still resolve by exact `qr_data`. The delegate label (e.g. `KB26-0275`) and raw attendee ids are
  * NOT credentials and are never resolved here.
  */
 

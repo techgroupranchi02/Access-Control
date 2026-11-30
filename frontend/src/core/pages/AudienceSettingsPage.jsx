@@ -8,6 +8,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import ScreeningsEditor from '../components/audience/ScreeningsEditor';
+import DelegateLabelSettings from '../components/audience/DelegateLabelSettings';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 import { usePermissions } from '../hooks/usePermissions';
 import {
@@ -2499,6 +2500,13 @@ export default function AudienceSettingsPage() {
               </label>
             </div>
           </div>
+
+          {/* Delegate label prefix (e.g. KB26 -> KB26-0275) */}
+          <DelegateLabelSettings
+            key={`${settings.delegate_label_prefix || ''}|${settings.delegate_label_prefix_default || ''}`}
+            settings={settings}
+            onSaved={setSettings}
+          />
 
           {/* ACCORDION 1: Pre-Built Industry Templates */}
           <div className="fc-card" style={{
