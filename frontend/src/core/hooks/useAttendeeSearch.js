@@ -4,7 +4,7 @@ import api from '../services/api';
 /**
  * Debounced server-side delegate search for the registration desk.
  * The backend matches name, email, phone (ignoring +91 / spaces / dashes),
- * KB26 labels and 6-digit badge numbers across the whole event — not just
+ * delegate labels (e.g. KB26-0275) and 6-digit badge numbers across the whole event — not just
  * the rows already loaded in the page.
  *
  * Returns null while the query is shorter than `minLength` (callers fall back

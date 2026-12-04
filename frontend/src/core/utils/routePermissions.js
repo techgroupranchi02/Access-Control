@@ -86,17 +86,24 @@ export function checkRouteAccess(pathname, isModuleEnabled, hasPermission, isSup
   return true;
 }
 
-export function getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSuperAdmin, userGroup) {
+/**
+ * Where to send a user after sign-in / festival switch / access denied.
+ * `dashboardReady`: the Dashboard has content for this festival (the demo overview, festival config `demo.dashboard`).
+ * Until the real overview exists, the Dashboard is a "Coming soon" placeholder, so admins land on the first real module.
+ */
+// demoPages: the festival shows the demo-data pages (Schedule, Guests, Communications…); otherwise they say "Coming soon"
+// and are never the landing page (ADR 0011 Amendment 2).
+export function getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSuperAdmin, userGroup, { dashboardReady = false, demoPages = false } = {}) {
   const isAdmin = Boolean(isSuperAdmin || userGroup === 'admin');
   const canAccess = (perm) => isAdmin || (hasPermission && hasPermission(perm));
   const isModOn = (mod) => isModuleEnabled ? isModuleEnabled(mod) : true;
 
-  // 1. Admin: prefer Dashboard -> Submissions -> Audience -> Schedule -> Team
+  // 1. Admin: Dashboard (when it has content) -> Submissions -> Audience -> Schedule -> Team
   if (isAdmin) {
-    if (isModOn('dashboard') && canAccess('dashboard.view')) return '/dashboard';
+    if (dashboardReady && isModOn('dashboard') && canAccess('dashboard.view')) return '/dashboard';
     if (isModOn('submissions')) return '/submissions';
     if (isModOn('audience')) return '/audience';
-    if (isModOn('tasks') || isModOn('schedule')) return '/schedule';
+    if (demoPages && (isModOn('tasks') || isModOn('schedule'))) return '/schedule';
     if (isModOn('team')) return '/team';
     return '/dashboard';
   }
@@ -123,7 +130,7 @@ export function getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSupe
   }
 
   // 5. Tasks & Schedule
-  if ((isModOn('tasks') || isModOn('schedule')) && (canAccess('schedule.view') || canAccess('task.view') || canAccess('calendar.view'))) {
+  if (demoPages && (isModOn('tasks') || isModOn('schedule')) && (canAccess('schedule.view') || canAccess('task.view') || canAccess('calendar.view'))) {
     return '/schedule';
   }
 
@@ -138,12 +145,12 @@ export function getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSupe
   }
 
   // 8. Guests
-  if (isModOn('guests') && canAccess('guest.view')) {
+  if (demoPages && isModOn('guests') && canAccess('guest.view')) {
     return '/guests';
   }
 
   // 9. Comms
-  if ((isModOn('comms') || isModOn('chat')) && canAccess('chat.view')) {
+  if (demoPages && (isModOn('comms') || isModOn('chat')) && canAccess('chat.view')) {
     return '/chat';
   }
 

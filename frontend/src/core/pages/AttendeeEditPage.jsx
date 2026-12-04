@@ -20,28 +20,14 @@ const isDayPass = (passType) => /\bday\s*pass/i.test(String(passType || ''));
 const CONFIRMATION_FIELDS = ['name', 'email', 'phone', 'pass_type', 'pass_days', 'delegate_category'];
 const confirmationSnapshot = (f) => JSON.stringify(CONFIRMATION_FIELDS.map((k) => (k === 'pass_days' ? (isDayPass(f.pass_type) ? [...(f.pass_days || [])].sort() : []) : String(f[k] ?? '').trim())));
 import QrCode from '../components/common/QrCode';
-import {
-  ConfirmationNumberIcon, 
-  HelpIcon, 
+import {  
   PlaceIcon, 
-  CheckCircleIcon,
-  CloseIcon, 
+  CheckCircleIcon, 
   CalendarTodayIcon,
-  EditIcon,
   MovieIcon
 } from '../components/common/Icons';
-import { attendeeLabel } from '../utils/attendeeDisplay';
+import { attendeeLabel, delegateLabelOf } from '../utils/attendeeDisplay';
 
-const DEFAULT_FAQS = [
-  {
-    question: 'Welcome to the KASHISH x BENGALURU 2026 film festival',
-    answer: '<p>Celebrate diversity and storytelling with a vibrant community of filmmakers, artists, and allies.</p><p>Get ready to experience <strong>44 spellbinding LGBTQ+ films</strong> from <strong>15 countries</strong>, join engaging panel discussions, participate in interactive Q&amp;A sessions with filmmakers, and enjoy captivating performances at the Opening Ceremony.</p>'
-  },
-  {
-    question: 'Pass Modification Policy',
-    answer: '<p>Delegate passes are personalized and tied to the individual delegate. Corrections to names or email contacts can be made by authorized festival coordinators prior to the screening dates.</p>'
-  }
-];
 
 export default function AttendeeEditPage() {
   const navigate = useNavigate();
@@ -55,7 +41,6 @@ export default function AttendeeEditPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
-  const [showFaqModal, setShowFaqModal] = useState(false);
 
   // Form State
   const [loadedSnapshot, setLoadedSnapshot] = useState(null);
@@ -72,7 +57,7 @@ export default function AttendeeEditPage() {
     community_identity: '',
     attended_mumbai: 'No',
     signature_name: '',
-    place: 'Bengaluru',
+    place: '',
     registration_date: '',
     status: 'registered',
     receive_updates: false,
@@ -138,7 +123,7 @@ export default function AttendeeEditPage() {
           community_identity: cd.community_identity || '',
           attended_mumbai: cd.attended_mumbai || 'No',
           signature_name: cd.signature_name || att.name || '',
-          place: cd.place || 'Bengaluru',
+          place: cd.place || '',
           registration_date: cd.registration_date || (att.registered_at ? new Date(att.registered_at).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB')),
           status: att.status || 'registered',
           receive_updates: Boolean(cd.receive_updates),
@@ -292,7 +277,7 @@ export default function AttendeeEditPage() {
         community_identity: intakeForm.community_identity,
         attended_mumbai: intakeForm.attended_mumbai,
         signature_name: intakeForm.signature_name || intakeForm.name,
-        place: intakeForm.place || 'Bengaluru',
+        place: intakeForm.place || '',
         registration_date: intakeForm.registration_date,
         receive_updates: intakeForm.receive_updates,
         appear_in_attendee_list: intakeForm.appear_in_attendee_list,
@@ -319,7 +304,7 @@ export default function AttendeeEditPage() {
   };
 
   const isIssued = Boolean(attendee?.qr_token || attendee?.status === 'badge_issued');
-  const serialNo = attendee?.serial_no || ('KB26-' + String(id).padStart(4, '0'));
+  const serialNo = delegateLabelOf(attendee ? { ...attendee, attendee_id: attendee.attendee_id || id } : { attendee_id: id });
 
   return (
     <div className="fc-registration-create-page animate-fade-in" style={{ paddingBottom: '80px', maxWidth: '1100px', margin: '0 auto' }}>
@@ -339,7 +324,7 @@ export default function AttendeeEditPage() {
           Edit Attendee
         </span>
         <span>/</span>
-        <span style={{ color: 'var(--fc-brand, var(--fc-brand-text))', fontWeight: 700 }}>
+        <span style={{ color: 'var(--fc-brand-text)', fontWeight: 700 }}>
           {serialNo}
         </span>
       </nav>
@@ -471,7 +456,7 @@ export default function AttendeeEditPage() {
 
               {attendee?.qr_token ? (
                 <div style={{ textAlign: 'center', marginBottom: '12px' }}>
-                  <div style={{ display: 'inline-block', background: '#ffffff', padding: '8px', borderRadius: '8px', border: '1px solid var(--fc-border)', boxShadow: 'var(--shadow-sm)' }}>
+                  <div style={{ display: 'inline-block', background: 'var(--fc-surface-card)', padding: '8px', borderRadius: '8px', border: '1px solid var(--fc-border)', boxShadow: 'var(--shadow-sm)' }}>
                     <QrCode value={attendee.qr_token} size={120} />
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--fc-success-text)', fontWeight: 800, marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
@@ -486,7 +471,7 @@ export default function AttendeeEditPage() {
               ) : (
                 <div style={{ padding: '10px 12px', background: 'rgba(245, 158, 11, 0.08)', border: '1px dashed rgba(245, 158, 11, 0.35)', borderRadius: '8px', marginBottom: '12px', fontSize: '0.76rem', color: 'var(--fc-warning-text)' }}>
                   <strong>QR Badge Pending Arrival:</strong><br />
-                  Will be issued at the NGMA registration desk upon physical check-in.
+                  Will be issued at the registration desk on arrival.
                 </div>
               )}
 
@@ -511,7 +496,8 @@ export default function AttendeeEditPage() {
               </div>
             </div>
 
-            {/* Venue Pickup Card */}
+            {/* Venue Pickup Card: only what the festival set in its registration form (venue_info) */}
+            {(formSchema?.venue_info?.venue || formSchema?.venue_info?.dates || formSchema?.venue_info?.timing) && (
             <div style={{
               background: 'rgba(168, 47, 47, 0.08)',
               border: '1px dashed rgba(168, 47, 47, 0.35)',
@@ -521,19 +507,26 @@ export default function AttendeeEditPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
                 <PlaceIcon size={15} style={{ color: 'var(--fc-brand-text)' }} />
                 <span style={{ fontWeight: 800, fontSize: '0.78rem', letterSpacing: '0.03em', textTransform: 'uppercase', color: 'var(--fc-brand-text)' }}>
-                  {formSchema?.venue_info?.card_title || 'PASS COLLECTION AT VENUE:'}
+                  {formSchema?.venue_info?.card_title || 'Pass collection at venue'}
                 </span>
               </div>
-              <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--fc-text-main)', lineHeight: 1.35 }}>
-                {formSchema?.venue_info?.venue || 'National Gallery of Modern Art (NGMA), Bengaluru'}
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--fc-text-secondary)', marginTop: '4px' }}>
-                Dates: <strong>{formSchema?.venue_info?.dates || 'Friday November 20 – Sunday November 22, 2026'}</strong>
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--fc-brand-text)', fontWeight: 700, marginTop: '2px' }}>
-                Timing: {formSchema?.venue_info?.timing || '10:15 AM to 6:00 PM'}
-              </div>
+              {formSchema?.venue_info?.venue && (
+                <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--fc-text-main)', lineHeight: 1.35 }}>
+                  {formSchema.venue_info.venue}
+                </div>
+              )}
+              {formSchema?.venue_info?.dates && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--fc-text-secondary)', marginTop: '4px' }}>
+                  Dates: <strong>{formSchema.venue_info.dates}</strong>
+                </div>
+              )}
+              {formSchema?.venue_info?.timing && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--fc-brand-text)', fontWeight: 700, marginTop: '2px' }}>
+                  Timing: {formSchema.venue_info.timing}
+                </div>
+              )}
             </div>
+            )}
           </div>
 
           {/* Right Column: Full Dynamic Form Inputs strictly from schema */}
@@ -786,7 +779,8 @@ export default function AttendeeEditPage() {
                         {passDaysField.label || 'Select Days Attending'}:
                       </div>
                       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                        {(passDaysField.options || ['NOV 20th', 'NOV 21st', 'NOV 22nd', 'All Days']).map((d) => (
+                        {(passDaysField.options || []).length === 0 && <span style={{ fontSize: '0.78rem', color: 'var(--fc-text-muted)' }}>No days are set in the registration form.</span>}
+                        {(passDaysField.options || []).map((d) => (
                           <label key={d} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', cursor: 'pointer' }}>
                             <input 
                               type="checkbox"
@@ -873,10 +867,7 @@ export default function AttendeeEditPage() {
                         {commField.label || 'Community Affiliation'} {commField.required && <span style={{ color: 'var(--fc-brand-text)' }}>*</span>}
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {(commField.options && commField.options.length > 0
-                          ? commField.options
-                          : ['A Proud LGBTQ+ person', 'An Ally', 'Still figuring out']
-                        ).map((item) => (
+                        {commField.options && commField.options.length > 0 ? commField.options.map((item) => (
                           <label key={item} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--fc-text-main)', cursor: 'pointer' }}>
                             <input 
                               type="radio" 
@@ -887,7 +878,10 @@ export default function AttendeeEditPage() {
                             />
                             <span>{item}</span>
                           </label>
-                        ))}
+                        ))
+                          : (
+                            <input type="text" className="fc-input" value={intakeForm.community_identity || ''} onChange={(e) => setIntakeForm({ ...intakeForm, community_identity: e.target.value })} />
+                          )}
                       </div>
                     </div>
                   )}
@@ -895,7 +889,7 @@ export default function AttendeeEditPage() {
                   {mumbaiField && (
                     <div>
                       <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--fc-text-secondary)', marginBottom: '6px' }}>
-                        {mumbaiField.label || 'Attended KASHISH in Mumbai?'} {mumbaiField.required && <span style={{ color: 'var(--fc-brand-text)' }}>*</span>}
+                        {mumbaiField.label || 'Attended a previous edition?'} {mumbaiField.required && <span style={{ color: 'var(--fc-brand-text)' }}>*</span>}
                       </div>
                       <div style={{ display: 'flex', gap: '16px' }}>
                         {(mumbaiField.options && mumbaiField.options.length > 0 ? mumbaiField.options : ['Yes', 'No']).map((ans) => (
@@ -1147,42 +1141,6 @@ export default function AttendeeEditPage() {
         </div>
       )}
 
-      {/* ── MODAL: FESTIVAL FAQS DIALOG ─────────────────────────────────────── */}
-      {showFaqModal && (
-        <div 
-          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowFaqModal(false); }}
-        >
-          <div style={{ background: 'var(--fc-surface-card)', color: 'var(--fc-text-main)', borderRadius: '16px', width: '100%', maxWidth: '800px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid var(--fc-border)' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--fc-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>Festival Pass FAQs</h3>
-              <button onClick={() => setShowFaqModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: 'var(--fc-text-muted)' }}><CloseIcon size={16} /></button>
-            </div>
-            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {(formSchema?.policy_info?.faqs || DEFAULT_FAQS).map((faq, idx) => (
-                <div key={idx} style={{ background: 'var(--fc-surface)', border: '1px solid var(--fc-border)', borderRadius: '8px', padding: '12px 14px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--fc-brand-text)', marginBottom: '4px' }}>
-                    Q: {faq.question}
-                  </div>
-                  <div 
-                    style={{ fontSize: '0.84rem', color: 'var(--fc-text-secondary)', lineHeight: 1.5 }}
-                    dangerouslySetInnerHTML={{ __html: faq.answer }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div style={{ padding: '12px 20px', borderTop: '1px solid var(--fc-border)', display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setShowFaqModal(false)}
-                className="fc-btn fc-btn-secondary"
-                style={{ padding: '6px 16px', borderRadius: '6px' }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

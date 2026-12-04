@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { FilterListIcon, CloseIcon, StarIcon, PeopleIcon, ScheduleIcon } from '../common/Icons';
+import { FilterListIcon, CloseIcon, StarIcon, PeopleIcon, ScheduleIcon, ExpandMoreIcon } from '../common/Icons';
 
 export default function FilterDrawer({
   isOpen,
@@ -35,7 +35,7 @@ export default function FilterDrawer({
                   fontSize: '11px',
                   fontWeight: 700,
                   background: 'var(--fc-brand-tint)',
-                  color: 'var(--fc-brand)',
+                  color: 'var(--fc-brand-text)',
                   padding: '2px 8px',
                   borderRadius: '999px',
                   border: '1px solid var(--fc-brand-border)'
@@ -67,17 +67,20 @@ export default function FilterDrawer({
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--fc-text-main)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               Film Category
             </label>
+            <span className="fc-filter-select">
             <select
               className="fc-select"
+              aria-label="Film category"
               value={filters.category || 'all'}
               onChange={(e) => onChangeFilter('category', e.target.value)}
-              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface-card)', fontSize: '13px' }}
             >
               <option value="all">All Categories</option>
               {categories.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
+              <ExpandMoreIcon size={18} className="fc-filter-select-icon" />
+            </span>
           </div>
 
           {/* 2. Flag */}
@@ -148,9 +151,9 @@ export default function FilterDrawer({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               {[
                 { id: 'all', label: 'All Scores' },
-                { id: 'high', label: '≥ 4.0 ★ (High)' },
-                { id: 'mid', label: '3.0 – 3.9 ★ (Mid)' },
-                { id: 'low', label: '< 3.0 ★ (Cutoff)' },
+                { id: 'high', label: '4.0 and above (High)' },
+                { id: 'mid', label: '3.0 – 3.9 (Mid)' },
+                { id: 'low', label: 'Below 3.0 (Cutoff)' },
                 { id: 'unrated', label: 'Unrated / Pending' },
               ].map((opt) => {
                 const isSelected = (filters.score_range || 'all') === opt.id;
@@ -235,17 +238,20 @@ export default function FilterDrawer({
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--fc-text-main)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               Country of Origin
             </label>
+            <span className="fc-filter-select">
             <select
               className="fc-select"
+              aria-label="Country of origin"
               value={filters.country || 'all'}
               onChange={(e) => onChangeFilter('country', e.target.value)}
-              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface-card)', fontSize: '13px' }}
             >
               <option value="all">All Countries</option>
               {countries.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
+              <ExpandMoreIcon size={18} className="fc-filter-select-icon" />
+            </span>
           </div>
 
           {/* 6. Runtime / Duration */}
@@ -308,7 +314,7 @@ export default function FilterDrawer({
             }}
             style={{ fontWeight: 700, padding: '8px 20px' }}
           >
-            Apply Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+            Done
           </button>
         </div>
       </div>

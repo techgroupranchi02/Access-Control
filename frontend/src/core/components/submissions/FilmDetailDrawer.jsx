@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import ScreenerVideoPlayer from './ScreenerVideoPlayer';
@@ -14,6 +13,7 @@ import {
   EditIcon,
   TrophyIcon
 } from '../common/Icons';
+import { notify, confirmAction } from '../common/AppDialogs';
 
 const STANDARD_FLAGS = [
   { id: 'none', label: 'None', color: 'var(--fc-text-muted)' },
@@ -150,9 +150,9 @@ export default function FilmDetailDrawer({
   onUpdateFilm,
   flags = [],
   stages = [],
+  categories = [],
   onAdvance,
 }) {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [activeFilm, setActiveFilm] = useState(film);
   const [flagId, setFlagId] = useState(film?.flag_id || 'none');
@@ -172,6 +172,9 @@ export default function FilmDetailDrawer({
     }
     return LIFECYCLE_STAGES;
   }, [stages]);
+  // The festival's first and second review stage names, for labels (the workflow below still uses fixed statuses)
+  const stage1Label = activeStagesList[1]?.label || 'the first stage';
+  const stage2Label = activeStagesList[2]?.label || 'the next stage';
   const [flagLoading, setFlagLoading] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState({});
 
@@ -231,7 +234,7 @@ export default function FilmDetailDrawer({
       const roundNum = item.round_number || 1;
 
       const finalScores = { ...scoreFormValues };
-      CRITERIA_DEFINITIONS.forEach((c) => {
+      activeCriteriaList.forEach((c) => {
         if (!finalScores[c.key]) finalScores[c.key] = 4;
       });
 
@@ -254,7 +257,7 @@ export default function FilmDetailDrawer({
       setTimeout(() => setScoreSuccessMsg(''), 4500);
     } catch (err) {
       console.error('Failed to submit scorecard:', err);
-      alert(err.response?.data?.error || 'Failed to submit scorecard.');
+      notify(err.response?.data?.error || 'Failed to submit scorecard.');
     } finally {
       setSubmittingScore(false);
     }
@@ -263,7 +266,6 @@ export default function FilmDetailDrawer({
   // Fetch available jury members for assignment
   useEffect(() => {
     api.get('/reviews/jury')
-      .catch(() => api.get('/reviews/judges'))
       .then((res) => {
         setAvailableJudges(res.data?.data || []);
       })
@@ -377,7 +379,7 @@ export default function FilmDetailDrawer({
       setTimeout(() => setActionSuccessMsg(''), 3500);
     } catch (err) {
       console.error('Failed to update category:', err);
-      alert(err.response?.data?.error || 'Failed to update category');
+      notify(err.response?.data?.error || 'Failed to update category');
     }
   };
 
@@ -395,7 +397,7 @@ export default function FilmDetailDrawer({
       setTimeout(() => setActionSuccessMsg(''), 3500);
     } catch (err) {
       console.error('Failed to update review stage:', err);
-      alert(err.response?.data?.error || 'Failed to update review stage');
+      notify(err.response?.data?.error || 'Failed to update review stage');
     }
   };
 
@@ -404,7 +406,7 @@ export default function FilmDetailDrawer({
       onAdvance(activeFilm);
       return;
     }
-    if (!window.confirm(`Are you sure you want to advance "${activeFilm.title}" to the next sequential stage?`)) {
+    if (!await confirmAction(`Are you sure you want to advance "${activeFilm.title}" to the next sequential stage?`)) {
       return;
     }
     try {
@@ -418,7 +420,7 @@ export default function FilmDetailDrawer({
       setTimeout(() => setActionSuccessMsg(''), 4000);
     } catch (err) {
       console.error('Failed to advance film:', err);
-      alert(err.response?.data?.error || 'Failed to advance film.');
+      notify(err.response?.data?.error || 'Failed to advance film.');
     } finally {
       setAdvanceLoading(false);
     }
@@ -474,7 +476,7 @@ export default function FilmDetailDrawer({
       const updated = res.data || { ...activeFilm, status: 'Round 2 Screening' };
       setActiveFilm(updated);
       setShowAdvanceModal(false);
-      setActionSuccessMsg('Film advanced to Round 2 Screening successfully!');
+      setActionSuccessMsg(`Film advanced to ${stage2Label}.`);
       setTimeout(() => setActionSuccessMsg(''), 4500);
 
       if (onUpdateFilm) {
@@ -482,7 +484,7 @@ export default function FilmDetailDrawer({
       }
     } catch (err) {
       console.error('Failed to advance film to Round 2:', err);
-      alert('Failed to advance film to Round 2.');
+      notify(`Failed to advance the film to ${stage2Label}.`);
     } finally {
       setAdvanceLoading(false);
     }
@@ -490,7 +492,7 @@ export default function FilmDetailDrawer({
 
   // Direct promotion to Official Selection
   const handleDirectOfficialSelection = async () => {
-    if (!window.confirm(`Are you sure you want to mark "${activeFilm.title}" as Official Selection?`)) {
+    if (!await confirmAction(`Are you sure you want to mark "${activeFilm.title}" as Official Selection?`)) {
       return;
     }
     try {
@@ -509,7 +511,7 @@ export default function FilmDetailDrawer({
       }
     } catch (err) {
       console.error('Failed to mark Official Selection:', err);
-      alert('Failed to mark Official Selection.');
+      notify('Failed to mark Official Selection.');
     } finally {
       setAdvanceLoading(false);
     }
@@ -525,8 +527,7 @@ export default function FilmDetailDrawer({
         judge_ids: selectedR1JudgeIds,
       });
       const res = await api.get(`/submissions/${activeFilm.id}`);
-      const stage1Label = activeStagesList[1]?.label || 'Round 1: Screening';
-      const updated = res.data || {
+            const updated = res.data || {
         ...activeFilm,
         status: 'Round 1 Screening',
         current_stage_name: stage1Label
@@ -543,7 +544,7 @@ export default function FilmDetailDrawer({
       }
     } catch (err) {
       console.error('Failed to assign reviewers for Round 1:', err);
-      alert('Failed to assign reviewers for Round 1.');
+      notify(`Failed to assign reviewers for ${stage1Label}.`);
     } finally {
       setAdvanceLoading(false);
     }
@@ -590,7 +591,7 @@ export default function FilmDetailDrawer({
         <div className="fc-drawer-review-header" onClick={() => toggleReviewExpand(cardKey)}>
           <div className="fc-drawer-review-left">
             <span className="fc-drawer-review-judge">
-              {juryName} {isMyReview && <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--fc-brand)', background: 'rgba(168, 47, 47, 0.1)', padding: '2px 6px', borderRadius: '4px', marginLeft: '6px' }}>YOU</span>}
+              {juryName} {isMyReview && <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--fc-brand-text)', background: 'rgba(168, 47, 47, 0.1)', padding: '2px 6px', borderRadius: '4px', marginLeft: '6px' }}>YOU</span>}
             </span>
             {isCompleted ? (
               <>
@@ -612,7 +613,7 @@ export default function FilmDetailDrawer({
               <button
                 type="button"
                 className="fc-btn-link"
-                style={{ fontSize: '12px', color: 'var(--fc-brand)', fontWeight: 600, padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                style={{ fontSize: '12px', color: 'var(--fc-brand-text)', fontWeight: 600, padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleStartEditing(item, cardKey);
@@ -640,7 +641,7 @@ export default function FilmDetailDrawer({
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: '11px', color: 'var(--fc-text-muted)' }}>Computed Avg</div>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--fc-brand)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--fc-brand-text)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                       <StarIcon size={14} style={{ color: 'var(--fc-warning-text)' }} /> {currentOverallScore}/5.0
                     </span>
                   </div>
@@ -849,15 +850,14 @@ export default function FilmDetailDrawer({
                     <select
                       className="fc-toolbar-select"
                       style={{ padding: '3px 8px', fontSize: '12px', fontWeight: 600 }}
-                      value={activeFilm.category || 'Short Film'}
+                      value={activeFilm.category || ''}
                       onChange={(e) => handleCategoryChange(e.target.value)}
                     >
-                      <option value="Documentary">Documentary</option>
-                      <option value="Short Film">Short Film</option>
-                      <option value="Feature Film">Feature Film</option>
-                      <option value="Animation">Animation</option>
-                      <option value="Student Film">Student Film</option>
-                      <option value="Experimental">Experimental</option>
+                      {!activeFilm.category && <option value="" disabled>Choose a category</option>}
+                      {/* The festival's categories (plus this film's own, if it isn't one of them) */}
+                      {[...new Set([...categories, ...(activeFilm.category ? [activeFilm.category] : [])])].map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
                     </select>
                   </td>
                 </tr>
@@ -884,27 +884,23 @@ export default function FilmDetailDrawer({
                 </tr>
                 <tr>
                   <td className="fc-drawer-meta-label">Runtime</td>
-                  <td className="fc-drawer-meta-value">{activeFilm.runtime ? `${activeFilm.runtime} min` : '15 min'}</td>
+                  <td className="fc-drawer-meta-value">{activeFilm.runtime ? `${activeFilm.runtime} min` : '—'}</td>
                 </tr>
                 <tr>
                   <td className="fc-drawer-meta-label">Country</td>
-                  <td className="fc-drawer-meta-value">{activeFilm.country || 'India'}</td>
+                  <td className="fc-drawer-meta-value">{activeFilm.country || '—'}</td>
                 </tr>
                 <tr>
                   <td className="fc-drawer-meta-label">Language</td>
-                  <td className="fc-drawer-meta-value">{activeFilm.language || activeFilm.lang || 'Hindi'}</td>
+                  <td className="fc-drawer-meta-value">{activeFilm.language || activeFilm.lang || '—'}</td>
                 </tr>
                 <tr>
                   <td className="fc-drawer-meta-label">Format</td>
-                  <td className="fc-drawer-meta-value">{activeFilm.format || activeFilm.fmt || 'MP4'}</td>
-                </tr>
-                <tr>
-                  <td className="fc-drawer-meta-label">Premiere</td>
-                  <td className="fc-drawer-meta-value">{activeFilm.premiere || 'World Premiere'}</td>
+                  <td className="fc-drawer-meta-value">{activeFilm.format || activeFilm.fmt || '—'}</td>
                 </tr>
                 <tr>
                   <td className="fc-drawer-meta-label">Year</td>
-                  <td className="fc-drawer-meta-value">{activeFilm.year || activeFilm.yr || 2025}</td>
+                  <td className="fc-drawer-meta-value">{activeFilm.year || activeFilm.yr || '—'}</td>
                 </tr>
                 <tr>
                   <td className="fc-drawer-meta-label">Contact</td>
@@ -964,14 +960,14 @@ export default function FilmDetailDrawer({
           {/* Round 1 Reviews Section (Matching Screenshot 4) */}
           <div className="fc-drawer-section">
             <label className="fc-drawer-field-label">
-              ROUND 1 REVIEWS ({r1Completed}/{round1Items.length})
+              {stage1Label} reviews ({r1Completed}/{round1Items.length})
             </label>
             {round1Items.length === 0 ? (
               <div style={{ padding: '12px 14px', borderRadius: '8px', background: isRejected ? 'rgba(239, 68, 68, 0.1)' : 'var(--fc-surface-card)', border: isRejected ? '1px solid rgba(239, 68, 68, 0.25)' : '1px dashed var(--fc-border)', color: isRejected ? 'var(--fc-rejected-reason, #ef4444)' : 'var(--fc-text-muted)', fontSize: '0.82rem', fontWeight: isRejected ? 600 : 400 }}>
                 {isRejected
                   ? 'Film is rejected — juror assignments and evaluations are closed.'
                   : activeStageIndex === 0
-                    ? 'Film is currently in the intake queue. Advance to Round 1: Screening to begin juror review and scoring.'
+                    ? `This film is still in intake. Advance it to ${stage1Label} to start jury review.`
                     : 'No reviewers assigned to this round yet.'}
               </div>
             ) : (
@@ -985,7 +981,7 @@ export default function FilmDetailDrawer({
           {round2Items.length > 0 && (
             <div className="fc-drawer-section" style={{ marginTop: '16px' }}>
               <label className="fc-drawer-field-label">
-                ROUND 2 REVIEWS ({r2Completed}/{round2Items.length})
+                {stage2Label} reviews ({r2Completed}/{round2Items.length})
               </label>
               <div className="fc-drawer-reviews-list">
                 {round2Items.map((item, idx) => renderReviewCard(item, idx, 'r2'))}
@@ -993,19 +989,6 @@ export default function FilmDetailDrawer({
             </div>
           )}
 
-          {/* Pipeline Link */}
-          <div className="fc-drawer-section" style={{ marginTop: '12px' }}>
-            <button
-              type="button"
-              className="fc-drawer-pipeline-link"
-              onClick={() => {
-                onClose();
-                navigate(`/review-dashboard?sub=assign&filmId=${activeFilm.id}`);
-              }}
-            >
-              Open in pipeline →
-            </button>
-          </div>
         </div>
 
         {/* Drawer Footer Actions */}
@@ -1029,7 +1012,7 @@ export default function FilmDetailDrawer({
               <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--fc-text-main)' }}>
                 {r1Completed > 0
                   ? 'Your screening review for this film has been officially submitted.'
-                  : '★ You are assigned to review and score this film. Submit your scorecard above.'}
+                  : 'You are assigned to review and score this film. Submit your scorecard above.'}
               </div>
             </div>
           ) : isRejected ? (
@@ -1056,7 +1039,7 @@ export default function FilmDetailDrawer({
                       className="fc-btn-action-outline"
                       onClick={() => setShowAdvanceModal(true)}
                     >
-                      Manage Round 2 Reviewers
+                      Manage {stage2Label} reviewers
                     </button>
                     <button
                       type="button"
@@ -1079,7 +1062,7 @@ export default function FilmDetailDrawer({
                     disabled={advanceLoading}
                   >
                     <FlashOnIcon size={16} />
-                    <span>Advance to Round 2 Screening</span>
+                    <span>Advance to {stage2Label}</span>
                   </button>
                   <div className="fc-drawer-secondary-actions">
                     <button
@@ -1121,7 +1104,7 @@ export default function FilmDetailDrawer({
                   className="fc-btn-action-outline"
                   onClick={() => setShowAdvanceModal(true)}
                 >
-                  Manage Round 2 Reviewers
+                  Manage {stage2Label} reviewers
                 </button>
                 <button
                   type="button"
@@ -1148,7 +1131,7 @@ export default function FilmDetailDrawer({
                 ) : (
                   <>
                     <FlashOnIcon size={16} />
-                    <span>Advance to {activeStagesList[1]?.label || 'Round 1: Screening'}</span>
+                    <span>Advance to {stage1Label}</span>
                   </>
                 )}
               </button>
@@ -1217,7 +1200,7 @@ export default function FilmDetailDrawer({
         <div className="fc-modal-overlay" onClick={() => setShowAdvanceModal(false)}>
           <div className="fc-advance-modal animate-scale-up" onClick={(e) => e.stopPropagation()}>
             <div className="fc-advance-modal-header">
-              <h3 className="fc-advance-modal-title">Advance to Round 2 Screening</h3>
+              <h3 className="fc-advance-modal-title">Advance to {stage2Label}</h3>
               <button
                 type="button"
                 className="fc-drawer-close-btn"
@@ -1232,14 +1215,14 @@ export default function FilmDetailDrawer({
               <div className="fc-advance-film-summary">
                 <div className="fc-advance-film-title">{activeFilm.title}</div>
                 <div className="fc-advance-film-meta">
-                  <span>Dir. {activeFilm.director || 'Filmmaker'}</span>
+                  <span>Dir. {activeFilm.director || '—'}</span>
                   <span>·</span>
-                  <span>{activeFilm.category || 'Short Film'}</span>
+                  <span>{activeFilm.category || '—'}</span>
                   {activeFilm.rating && (
                     <>
                       <span>·</span>
                       <span className="fc-advance-score-tag">
-                        ★ {parseFloat(activeFilm.rating).toFixed(1)}/5
+                        <StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /> {parseFloat(activeFilm.rating).toFixed(1)}/5
                       </span>
                     </>
                   )}
@@ -1249,10 +1232,10 @@ export default function FilmDetailDrawer({
               {/* Reviewer Selection */}
               <div>
                 <div className="fc-advance-section-label">
-                  ASSIGN ROUND 2 JURY MEMBERS (OPTIONAL)
+                  Assign {stage2Label} jury (optional)
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--fc-text-secondary)', margin: '0 0 10px 0' }}>
-                  Select jury members to evaluate this film in Round 2. Jury can also be assigned or changed later in the Review Dashboard.
+                  Choose who reviews this film in {stage2Label}. You can change the jury later.
                 </p>
 
                 {availableJudges.length === 0 ? (
@@ -1330,7 +1313,7 @@ export default function FilmDetailDrawer({
                 onClick={handleAdvanceToRound2}
                 disabled={advanceLoading}
               >
-                {advanceLoading ? 'Advancing...' : selectedR2JudgeIds.length > 0 ? `Advance & Assign (${selectedR2JudgeIds.length})` : 'Confirm & Advance to Round 2'}
+                {advanceLoading ? 'Advancing...' : selectedR2JudgeIds.length > 0 ? `Advance & Assign (${selectedR2JudgeIds.length})` : `Confirm & advance to ${stage2Label}`}
               </button>
             </div>
           </div>
@@ -1348,8 +1331,8 @@ export default function FilmDetailDrawer({
                 )}
                 <h3 className="fc-advance-modal-title" style={{ margin: 0 }}>
                   {isSubmittedFilm
-                    ? `Advance & Assign to ${activeStagesList[1]?.label || 'Round 1: Screening'}`
-                    : 'Assign to Round 1 Screening'
+                    ? `Advance & Assign to ${stage1Label}`
+                    : `Assign to ${stage1Label}`
                   }
                 </h3>
               </div>
@@ -1367,9 +1350,9 @@ export default function FilmDetailDrawer({
               <div className="fc-advance-film-summary">
                 <div className="fc-advance-film-title">{activeFilm.title}</div>
                 <div className="fc-advance-film-meta">
-                  <span>Dir. {activeFilm.director || 'Filmmaker'}</span>
+                  <span>Dir. {activeFilm.director || '—'}</span>
                   <span>·</span>
-                  <span>{activeFilm.category || 'Short Film'}</span>
+                  <span>{activeFilm.category || '—'}</span>
                 </div>
               </div>
 
@@ -1381,14 +1364,14 @@ export default function FilmDetailDrawer({
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center' }}><FlashOnIcon size={16} /></span>
                   <div className="fc-unified-notice-text">
-                    <strong>Unified Stage Advance:</strong> Because this film is currently in <em>Submitted (Intake)</em>, assigning reviewers will automatically transition it to <strong>{activeStagesList[1]?.label || 'Round 1: Screening'}</strong> and activate each reviewer's scorecard.
+                    Assigning reviewers also moves this film to <strong>{stage1Label}</strong>.
                   </div>
                 </div>
               )}
 
               <div>
                 <div className="fc-advance-section-label">
-                  SELECT ROUND 1 JURY MEMBERS
+                  Select {stage1Label} jury
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--fc-text-secondary)', margin: '0 0 10px 0' }}>
                   Choose jury members who will receive this film in their queue to review and score.
@@ -1474,7 +1457,7 @@ export default function FilmDetailDrawer({
                 ) : isSubmittedFilm ? (
                   <>
                     <FlashOnIcon size={16} />
-                    <span>Move to Round 1 & Assign ({selectedR1JudgeIds.length})</span>
+                    <span>Move to {stage1Label} & assign ({selectedR1JudgeIds.length})</span>
                   </>
                 ) : (
                   `Assign Reviewers (${selectedR1JudgeIds.length})`

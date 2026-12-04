@@ -13,10 +13,12 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { MovieIcon, LockIcon, CheckCircleIcon } from '../components/common/Icons';
+import { notify } from '../components/common/AppDialogs';
 
 export default function PublicVotingPage() {
   const { token } = useParams();
   const [screening, setScreening] = useState(null);
+  const [festivalName, setFestivalName] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -41,6 +43,7 @@ export default function PublicVotingPage() {
         // Use relative path or base API URL
         const res = await axios.get(`/api/public/vote/${token}`);
         setScreening(res.data.screening);
+        setFestivalName(res.data.festival?.name || '');
       } catch (err) {
         console.error('Failed to load screening:', err);
         setError(err.response?.data?.error || 'Invalid or expired voting link. Please verify with the festival volunteers.');
@@ -91,7 +94,7 @@ export default function PublicVotingPage() {
     // Check if at least one film is rated
     const ratedCount = Object.keys(ratings).filter(id => !skippedFilms[id] && ratings[id] > 0).length;
     if (ratedCount === 0) {
-      alert('Please rate at least one film in this screening.');
+      notify('Please rate at least one film in this screening.');
       return;
     }
 
@@ -107,7 +110,7 @@ export default function PublicVotingPage() {
       setVoteResult(res.data);
       setStep('success');
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to record vote. Please check your badge ID.');
+      notify(err.response?.data?.error || 'Failed to record vote. Please check your badge ID.');
       if (err.response?.status === 403 || err.response?.status === 404) {
         setStep('identify');
         setAuthError(err.response?.data?.error);
@@ -146,14 +149,16 @@ export default function PublicVotingPage() {
         
         {/* Brand Header */}
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--fc-brand-text)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-            KASHISH PRIDE FILM FESTIVAL · BANGALORE
-          </div>
+          {festivalName && (
+            <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--fc-brand-text)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
+              {festivalName}
+            </div>
+          )}
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '4px 0 2px 0' }}>
             Audience Choice Award
           </h1>
           <div style={{ fontSize: '0.85rem', color: 'var(--fc-text-muted)' }}>
-            {screening.title} · {screening.venue}
+            {[screening.title, screening.venue].filter(Boolean).join(' · ')}
           </div>
         </div>
 
@@ -292,7 +297,7 @@ export default function PublicVotingPage() {
                         {film.title}
                       </h3>
                       <div style={{ fontSize: '0.8rem', color: 'var(--fc-text-muted)' }}>
-                        Directed by {film.director} · {film.runtime} mins
+                        {[film.director && `Directed by ${film.director}`, film.runtime && `${film.runtime} mins`].filter(Boolean).join(' · ')}
                       </div>
                     </div>
 
@@ -388,7 +393,7 @@ export default function PublicVotingPage() {
               Thank you, <strong>{voteResult?.voter_name || 'Delegate'}</strong>!
             </p>
             <p style={{ color: 'var(--fc-text-muted)', fontSize: '0.85rem', lineHeight: '1.5', margin: '0 0 24px 0' }}>
-              Your {voteResult?.votes_recorded} ballot score(s) have been verified against your screening attendance and officially added to the Kashish Pride Film Festival Audience Choice tabulation.
+              Your {voteResult?.votes_recorded} ballot score(s) have been verified against your screening attendance and officially added to the {festivalName ? `${festivalName} ` : ''}Audience Choice tally.
             </p>
 
             <div style={{ background: 'var(--fc-surface)', padding: '14px', borderRadius: '10px', fontSize: '0.8rem', color: 'var(--fc-text-muted)' }}>

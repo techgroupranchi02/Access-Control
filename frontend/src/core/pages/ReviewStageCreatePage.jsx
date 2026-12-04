@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import InPageReviewStateBuilder from '../components/settings/InPageReviewStateBuilder';
-import { ArrowBackIcon } from '../components/common/Icons';
 
 export default function ReviewStageCreatePage() {
   const navigate = useNavigate();
@@ -34,7 +33,7 @@ export default function ReviewStageCreatePage() {
 
   const handleCreated = () => {
     navigate('/settings/review-stage', {
-      state: { msg: 'New dynamic review-stage created and deployed successfully.' }
+      state: { msg: 'Stage created.' }
     });
   };
 
@@ -71,7 +70,7 @@ export default function ReviewStageCreatePage() {
           Review Stage
         </Link>
         <span>/</span>
-        <span style={{ color: 'var(--fc-brand, #a82f2f)', fontWeight: 700 }}>
+        <span style={{ color: 'var(--fc-brand-text)', fontWeight: 700 }}>
           Create Review Stage
         </span>
       </nav>
@@ -86,14 +85,6 @@ export default function ReviewStageCreatePage() {
             Configure scoring rubric, evaluation scale, jury permissions, and automated promotion logic.
           </p>
         </div>
-        <button
-          type="button"
-          className="fc-btn fc-btn-outline"
-          onClick={handleClose}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          <ArrowBackIcon size={14} /> Back to Pipeline
-        </button>
       </div>
 
       {loading ? (

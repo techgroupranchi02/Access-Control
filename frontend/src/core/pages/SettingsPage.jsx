@@ -13,7 +13,6 @@ import InPageReviewStateBuilder from '../components/settings/InPageReviewStateBu
 import {
   InboxIcon,
   LockIcon,
-  CheckCircleIcon,
   ArrowForwardIcon,
   FlashOnIcon,
   PersonIcon,
@@ -117,15 +116,14 @@ export default function SettingsPage() {
           Settings
         </Link>
         <span>/</span>
-        <span style={{ color: 'var(--fc-brand, #a82f2f)', fontWeight: 700 }}>
+        <span style={{ color: 'var(--fc-brand-text)', fontWeight: 700 }}>
           Review Stage
         </span>
       </nav>
 
       {/* Page Header */}
       <div className="fc-page-header" style={{ marginBottom: '24px' }}>
-        <h1 className="fc-page-title">Settings & Workflow</h1>
-        <p className="fc-page-subtitle">Configure sequential review stages, automation cutoffs, and film flags.</p>
+        <h1 className="fc-page-title">Review stages</h1>
       </div>
 
       {loading ? (
@@ -140,14 +138,7 @@ export default function SettingsPage() {
           {/* ──────────────────────────────────────────────────────────────── */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
-              <div>
-                <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--fc-text-main)', letterSpacing: '-0.3px' }}>
-                  Review Pipeline Architecture
-                </h2>
-                <p style={{ fontSize: '13px', color: 'var(--fc-text-secondary)', marginTop: '2px' }}>
-                  Sequential review stages with scoring configuration and permission scopes.
-                </p>
-              </div>
+              <div />
               <button
                 type="button"
                 className="fc-btn-add-review-state"
@@ -157,12 +148,12 @@ export default function SettingsPage() {
                 {isAddingStage ? (
                   <>
                     <CloseIcon size={14} />
-                    <span>Close Builder</span>
+                    <span>Close</span>
                   </>
                 ) : (
                   <>
                     <AddIcon size={16} />
-                    <span>Add New Review-State</span>
+                    <span>Add stage</span>
                   </>
                 )}
               </button>
@@ -219,24 +210,7 @@ export default function SettingsPage() {
                       />
                       <span className="fc-toggle-slider" />
                     </label>
-                    <button
-                      type="button"
-                      className="fc-stage-status-btn active"
-                      disabled={true}
-                      style={{ cursor: 'not-allowed', opacity: 0.85, display: 'inline-flex', alignItems: 'center' }}
-                      title="System base stage is permanently active"
-                    >
-                      <CheckCircleIcon size={13} style={{ marginRight: '4px' }} /> Active (Default)
-                    </button>
-                    <button
-                      type="button"
-                      className="fc-btn fc-btn-outline fc-btn-sm"
-                      disabled={true}
-                      style={{ cursor: 'not-allowed', opacity: 0.55, display: 'inline-flex', alignItems: 'center' }}
-                      title="Default intake stage configuration is fixed by the system"
-                    >
-                      <LockIcon size={13} style={{ marginRight: '4px' }} /> Default Entry
-                    </button>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--fc-text-muted)' }}>Always on</span>
                   </div>
                 </div>
 
@@ -265,7 +239,7 @@ export default function SettingsPage() {
                   <div>
                     <span className="state-sub-col-title" style={{ marginBottom: '4px' }}>EVALUATION CRITERIA</span>
                     <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--fc-text-secondary, #64748b)' }}>
-                      Awaiting Assignment to Round 1
+                      None
                     </div>
                   </div>
 
@@ -283,7 +257,7 @@ export default function SettingsPage() {
               {/* Flow Connector from Stage 0 to Stage 1 */}
               <div className="flow-connector-step">
                 <ArrowForwardIcon size={13} style={{ marginRight: '5px' }} />
-                <span>Sequential Promotion to Stage 1: {reviewStates.filter(s => s.status !== 'inactive')[0]?.unique_name || 'Round 1: Screening'}</span>
+                <span>Next: {reviewStates.filter(s => s.status !== 'inactive')[0]?.unique_name || 'the first stage you add'}</span>
               </div>
 
               {reviewStates.filter(s => s.status !== 'inactive').map((stage, idx, activeStagesList) => {
@@ -354,16 +328,7 @@ export default function SettingsPage() {
                               />
                               <span className="fc-toggle-slider" />
                             </label>
-                            <button
-                              type="button"
-                              className="fc-stage-status-btn active"
-                              onClick={() => handleToggleStageStatus(stage)}
-                              title="Click to deactivate stage"
-                              style={{ display: 'inline-flex', alignItems: 'center' }}
-                            >
-                              <CheckCircleIcon size={13} style={{ marginRight: '4px' }} />
-                              <span>Active</span>
-                            </button>
+                            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--fc-text-main)' }}>Active</span>
                             <button
                               type="button"
                               className="fc-btn fc-btn-outline fc-btn-sm"
@@ -417,18 +382,20 @@ export default function SettingsPage() {
                     {idx < activeStagesList.length - 1 && (
                       <div className="flow-connector-step">
                         <ArrowForwardIcon size={13} style={{ marginRight: '5px' }} />
-                        <span>Sequential Promotion to Stage {dynamicOrder + 1}: {activeStagesList[idx + 1]?.unique_name}</span>
+                        <span>Next: {activeStagesList[idx + 1]?.unique_name}</span>
                       </div>
                     )}
                   </React.Fragment>
                 );
               })}
 
-              {/* Flow Connector to Next Stage */}
-              <div className="flow-connector-step">
-                <ArrowForwardIcon size={13} style={{ marginRight: '5px' }} />
-                <span>Sequential Promotion to Stage {reviewStates.filter(s => s.status !== 'inactive').length + 1}: {isAddingStage ? 'Dynamic Review-State' : 'New Review-State'}</span>
-              </div>
+              {/* Flow Connector to the stage being added */}
+              {isAddingStage && (
+                <div className="flow-connector-step">
+                  <ArrowForwardIcon size={13} style={{ marginRight: '5px' }} />
+                  <span>Next: new stage</span>
+                </div>
+              )}
 
               {/* ── INTERACTIVE IN-PAGE STAGE BUILDER ── */}
               {isAddingStage ? (
@@ -443,19 +410,7 @@ export default function SettingsPage() {
                   showNotification={showNotification}
                 />
               ) : (
-                <div
-                  className="fc-stage-add-dashed-card animate-fade-in"
-                  onClick={handleToggleAddStage}
-                  title="Click to add and configure a new review state in the pipeline"
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--fc-brand, #a82f2f)', fontWeight: 800, fontSize: '14px' }}>
-                    <span style={{ fontSize: '16px' }}>+</span>
-                    <span>Add Dynamic Review-State (Stage #{reviewStates.filter(s => s.status !== 'inactive').length + 1})</span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--fc-text-secondary)' }}>
-                    Configure review scoring, jury assignment, and completion rules directly in the page.
-                  </p>
-                </div>
+                null
               )}
             </div>
 
@@ -555,14 +510,7 @@ export default function SettingsPage() {
                                   />
                                   <span className="fc-toggle-slider" />
                                 </label>
-                                <button
-                                  type="button"
-                                  className="fc-stage-status-btn inactive"
-                                  onClick={() => handleToggleStageStatus(stage)}
-                                  title="Click to reactivate into pipeline"
-                                >
-                                  ○ Inactive
-                                </button>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--fc-text-muted)' }}>Inactive</span>
                                 <button
                                   type="button"
                                   className="fc-btn fc-btn-outline fc-btn-sm"

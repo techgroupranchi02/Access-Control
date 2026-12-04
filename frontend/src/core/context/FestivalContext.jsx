@@ -6,6 +6,7 @@
 import { createContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
+import { setDemoSubmissions } from '../demo/submissions';
 import { useAuth } from '../hooks/useAuth';
 import FestivalSelectionModal from '../components/common/FestivalSelectionModal';
 import { checkRouteAccess, getPrimaryAccessibleRoute } from '../utils/routePermissions';
@@ -19,6 +20,7 @@ export function FestivalProvider({ children }) {
   const [festivals, setFestivals] = useState([]);
   const [currentFestival, setCurrentFestival] = useState(null);
   const [features, setFeatures] = useState([]);
+  const [demo, setDemo] = useState({}); // demo flags from the festival config (ADR 0011)
   const [userPermissions, setUserPermissions] = useState({});
   const [permissionDetails, setPermissionDetails] = useState([]);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -91,6 +93,7 @@ export function FestivalProvider({ children }) {
   const selectFestival = useCallback(async (festival, markChosen = true) => {
     if (!festival) return;
     setLoading(true);
+    setDemo({});
     setCurrentFestival(festival);
     localStorage.setItem('currentFestivalId', festival.id);
     localStorage.setItem('currentEditionId', festival.id);
@@ -99,10 +102,10 @@ export function FestivalProvider({ children }) {
       // Parallel fetch: edition modules and scoped user profile
       const [configRes, meData] = await Promise.all([
         api.get(`/events/${festival.id}/config`, {
-          headers: { 'X-Festival-Id': festival.id, 'X-Edition-Id': festival.id },
+          headers: { 'X-Event-Id': festival.id },
         }),
         refreshProfile ? refreshProfile(festival.id) : api.get('/auth/me', {
-          headers: { 'X-Festival-Id': festival.id, 'X-Edition-Id': festival.id, 'X-Event-Id': festival.id },
+          headers: { 'X-Event-Id': festival.id },
         }).then(r => r.data),
       ]);
 
@@ -110,6 +113,9 @@ export function FestivalProvider({ children }) {
         setCurrentFestival(configRes.data.event);
       }
       const mods = configRes.data.modules || configRes.data.features || [];
+      // Before features load, so the gated Submissions page's first request already knows (ADR 0011)
+      setDemoSubmissions(festival.id, Boolean(configRes.data.demo?.submissions), { actorName: meData?.name || meData?.user?.name });
+      setDemo(configRes.data.demo || {});
       setFeatures(mods);
 
       const perms = meData?.permissions || {};
@@ -173,7 +179,7 @@ export function FestivalProvider({ children }) {
         const isCurrentAccessible = checkRouteAccess(currentPath, isModEnabled, hasPerm, newIsSuperAdmin, newGroup);
 
         if (!isCurrentAccessible || currentPath === '/') {
-          const primaryRoute = getPrimaryAccessibleRoute(isModEnabled, hasPerm, newIsSuperAdmin, newGroup);
+          const primaryRoute = getPrimaryAccessibleRoute(isModEnabled, hasPerm, newIsSuperAdmin, newGroup, { dashboardReady: Boolean(configRes.data.demo?.dashboard), demoPages: Boolean(configRes.data.demo?.pages) });
           navigate(primaryRoute, { replace: true });
         }
       }
@@ -268,6 +274,7 @@ export function FestivalProvider({ children }) {
     festivals,
     currentFestival,
     features,
+    demo,
     userPermissions,
     currentUserGroup,
     loading,

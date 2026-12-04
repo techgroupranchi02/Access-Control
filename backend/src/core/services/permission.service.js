@@ -5,13 +5,14 @@
  */
 
 const { query, getConnection } = require('../../config/database');
+const { canSignInSql } = require('../utils/userStatus');
 
 /**
  * Get all permissions.
  */
 async function getAllPermissions() {
   return query(
-    'SELECT id, permission_key, label, label as name, description, module_id, page_id, actions_match, actions_unmatch, created_at FROM permissions ORDER BY permission_key'
+    'SELECT id, permission_key, label, label as name, description, module_id, actions_match, actions_unmatch, created_at FROM permissions ORDER BY permission_key'
   );
 }
 
@@ -30,7 +31,7 @@ async function getAllGroups() {
 
   for (const group of groups) {
     const perms = await query(
-      `SELECT DISTINCT p.id, p.permission_key, p.label, p.label as name, p.module_id, p.page_id, p.actions_match, p.actions_unmatch, mgp.scope_key as scopeKey
+      `SELECT DISTINCT p.id, p.permission_key, p.label, p.label as name, p.module_id, p.actions_match, p.actions_unmatch, mgp.scope_key as scopeKey
        FROM permissions p
        JOIN module_groups_permissions mgp ON mgp.permission_id = p.id
        JOIN module_groups mg ON mg.id = mgp.module_group_id
@@ -61,7 +62,7 @@ async function getGroupById(groupId) {
 
   const group = groups[0];
   const perms = await query(
-    `SELECT DISTINCT p.id, p.permission_key, p.label, p.label as name, p.module_id, p.page_id, p.actions_match, p.actions_unmatch, mgp.scope_key as scopeKey
+    `SELECT DISTINCT p.id, p.permission_key, p.label, p.label as name, p.module_id, p.actions_match, p.actions_unmatch, mgp.scope_key as scopeKey
      FROM permissions p
      JOIN module_groups_permissions mgp ON mgp.permission_id = p.id
      JOIN module_groups mg ON mg.id = mgp.module_group_id
@@ -228,7 +229,8 @@ async function getUserPermissions(userId, editionId) {
   const customRows = await query(
     `SELECT DISTINCT p.permission_key
      FROM user_event_custom_groups uecg
-     JOIN event_custom_group_permissions ecgp ON ecgp.custom_group_id = uecg.custom_group_id
+     JOIN event_custom_groups ecg_own ON ecg_own.id = uecg.custom_group_id AND ecg_own.event_id = uecg.event_id
+         JOIN event_custom_group_permissions ecgp ON ecgp.custom_group_id = uecg.custom_group_id
      JOIN permissions p ON p.id = ecgp.permission_id
      WHERE uecg.user_id = ? AND uecg.event_id = ?`,
     [userId, editionId]
@@ -268,7 +270,7 @@ async function getAllUsersWithGroups() {
       COALESCE(i.name, o.name, u.email) as name, 
       u.email, 
       u.status,
-      (u.status = 1) as is_active, 
+      (${canSignInSql('u')}) as is_active, 
       u.created_at 
     FROM users u
     LEFT JOIN individuals i ON i.user_id = u.id

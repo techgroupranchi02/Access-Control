@@ -9,6 +9,8 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-route
 import { AuthProvider } from './core/context/AuthContext';
 import { FestivalProvider, FestivalContext } from './core/context/FestivalContext';
 import { ThemeProvider } from './core/context/ThemeContext';
+import GlobalTooltip from './core/components/common/GlobalTooltip';
+import AppDialogs from './core/components/common/AppDialogs';
 import ProtectedRoute from './core/components/ProtectedRoute';
 import ModuleGate from './core/components/ModuleGate';
 import PermissionGate from './core/components/PermissionGate';
@@ -20,9 +22,11 @@ import LoginPage from './core/pages/LoginPage';
 import DashboardPage from './core/pages/DashboardPage';
 import SubmissionPage from './core/pages/SubmissionPage';
 import FilmReviewPage from './core/pages/FilmReviewPage';
-import ReviewPage from './core/pages/ReviewPage';
 import TeamPage from './core/pages/TeamPage';
 import PaymentsPage from './core/pages/PaymentsPage';
+import DiscountsPage from './core/pages/DiscountsPage';
+import DiscountFormPage from './core/pages/DiscountFormPage';
+import DemoPagesGate from './core/components/common/DemoPagesGate';
 import SettingsPage from './core/pages/SettingsPage';
 import ReviewStageCreatePage from './core/pages/ReviewStageCreatePage';
 import ReviewStageEditPage from './core/pages/ReviewStageEditPage';
@@ -32,11 +36,10 @@ import AdminPage from './core/pages/AdminPage';
 import CalendarPage from './core/pages/CalendarPage';
 import TasksPage from './core/pages/TasksPage';
 import DiscoveryPage from './core/pages/DiscoveryPage';
-import NewsPage from './core/pages/NewsPage';
-import AnalyticsPage from './core/pages/AnalyticsPage';
 import GuestsPage from './core/pages/GuestsPage';
 import ChatPage from './core/pages/ChatPage';
 import SponsorsPage from './core/pages/SponsorsPage';
+import AnalyticsPage from './core/pages/AnalyticsPage';
 
 // Audience Module Pages
 import AudienceSettingsPage from './core/pages/AudienceSettingsPage';
@@ -55,7 +58,7 @@ import { useCanViewRoster } from './core/hooks/useCanViewRoster';
 
 import pluginRegistry from './config/pluginRegistry';
 
-import { LockIcon } from './core/components/common/Icons';
+import { LockIcon, ArrowForwardIcon, ScheduleIcon, ChecklistIcon, StarIcon, PersonIcon, InboxIcon, SearchIcon, InsightsIcon } from './core/components/common/Icons';
 // Loading fallback for lazy-loaded plugins
 function PluginLoading() {
   return (
@@ -78,7 +81,7 @@ function AccessDenied({ module, feature }) {
   const currentUserGroup = festivalCtx?.currentUserGroup;
   const currentFestival = festivalCtx?.currentFestival;
 
-  const primaryRoute = getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSuperAdmin, currentUserGroup);
+  const primaryRoute = getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSuperAdmin, currentUserGroup, { dashboardReady: Boolean(festivalCtx?.demo?.dashboard), demoPages: Boolean(festivalCtx?.demo?.pages) });
 
   const getPrimaryLabel = (route) => {
     if (route.startsWith('/audience') || route.startsWith('/registration')) return 'Audience & Registration';
@@ -94,12 +97,12 @@ function AccessDenied({ module, feature }) {
     <div className="permission-denied animate-fade-in" style={{ padding: '64px 24px', textAlign: 'center' }}>
       <div>
         <div className="permission-denied-icon" style={{ marginBottom: '14px', color: 'var(--fc-text-muted)' }}><LockIcon size={48} /></div>
-        <p className="permission-denied-text" style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px', color: 'var(--fc-text-primary, #1e293b)' }}>
+        <p className="permission-denied-text" style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px', color: 'var(--fc-text-main)' }}>
           Access Denied
         </p>
-        <p className="permission-denied-subtext" style={{ fontSize: '14px', color: 'var(--fc-text-muted, #64748b)', margin: '0 auto 24px', maxWidth: '460px', lineHeight: 1.5 }}>
+        <p className="permission-denied-subtext" style={{ fontSize: '14px', color: 'var(--fc-text-muted)', margin: '0 auto 24px', maxWidth: '460px', lineHeight: 1.5 }}>
           {mod
-            ? `The "${mod}" module is not enabled for ${currentFestival?.name || 'this festival edition'}.`
+            ? `This module isn't switched on for ${currentFestival?.name || 'this festival'}.`
             : `You do not have permission to access this resource in ${currentFestival?.name || 'this festival'}.`}
         </p>
 
@@ -107,39 +110,19 @@ function AccessDenied({ module, feature }) {
           {primaryRoute && (
             <button
               type="button"
+              className="fc-btn-primary"
               onClick={() => navigate(primaryRoute, { replace: true })}
-              style={{
-                backgroundColor: 'var(--fc-brand-primary, #991b1b)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px 20px',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              Go to {getPrimaryLabel(primaryRoute)} →
+              Go to {getPrimaryLabel(primaryRoute)} <ArrowForwardIcon size={15} />
             </button>
           )}
 
           {festivalCtx?.festivals?.length > 1 && (
             <button
               type="button"
+              className="fc-sched-quiet-btn"
               onClick={() => festivalCtx.openFestivalModal()}
-              style={{
-                backgroundColor: 'var(--fc-card-bg, #ffffff)',
-                color: 'var(--fc-text-primary, #1e293b)',
-                border: '1px solid var(--fc-border-subtle, #e2e8f0)',
-                borderRadius: '8px',
-                padding: '10px 16px',
-                fontSize: '13px',
-                fontWeight: 500,
-                cursor: 'pointer'
-              }}
             >
               Switch Festival
             </button>
@@ -168,7 +151,7 @@ function HomeRedirect() {
   }
 
   const { isModuleEnabled, hasPermission, isSuperAdmin, currentUserGroup } = festivalCtx;
-  const primaryRoute = getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSuperAdmin, currentUserGroup);
+  const primaryRoute = getPrimaryAccessibleRoute(isModuleEnabled, hasPermission, isSuperAdmin, currentUserGroup, { dashboardReady: Boolean(festivalCtx?.demo?.dashboard), demoPages: Boolean(festivalCtx?.demo?.pages) });
 
   return <Navigate to={primaryRoute} replace />;
 }
@@ -178,6 +161,10 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <ThemeProvider>
+          {/* Every `title` tooltip in the app, drawn in the theme's colours */}
+          <GlobalTooltip />
+          {/* Notices and confirm/prompt dialogs in the theme's colours (instead of alert/confirm/prompt) */}
+          <AppDialogs />
           <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<LoginPage />} />
@@ -426,6 +413,38 @@ function App() {
               element={<Navigate to="/payouts" replace />}
             />
 
+            {/* Discount and Waiver: festival coupons (core module) */}
+            <Route
+              path="/discounts"
+              element={
+                <ModuleGate module="discounts" fallback={<AccessDenied module="discounts" />}>
+                  <PermissionGate anyPermissions={['discount:view', 'discount.view']} fallback={<AccessDenied />}>
+                    <DiscountsPage />
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
+            <Route
+              path="/discounts/new"
+              element={
+                <ModuleGate module="discounts" fallback={<AccessDenied module="discounts" />}>
+                  <PermissionGate anyPermissions={['discount:manage', 'discount.manage']} fallback={<AccessDenied />}>
+                    <DiscountFormPage />
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
+            <Route
+              path="/discounts/:id/edit"
+              element={
+                <ModuleGate module="discounts" fallback={<AccessDenied module="discounts" />}>
+                  <PermissionGate anyPermissions={['discount:manage', 'discount.manage']} fallback={<AccessDenied />}>
+                    <DiscountFormPage />
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
+
             {/* Settings (Module) & Review State (SubModule) */}
             <Route
               path="/settings"
@@ -514,7 +533,9 @@ function App() {
               element={
                 <ModuleGate module="tasks" fallback={<AccessDenied module="tasks" />}>
                   <PermissionGate anyPermissions={['schedule.view', 'schedule:view', 'calendar.view', 'calendar:view', 'task.view', 'task:view']} fallback={<AccessDenied />}>
-                    <CalendarPage />
+                    <DemoPagesGate title="Schedule" icon={<ScheduleIcon size={26} />}>
+                      <CalendarPage />
+                    </DemoPagesGate>
                   </PermissionGate>
                 </ModuleGate>
               }
@@ -534,7 +555,9 @@ function App() {
               element={
                 <ModuleGate module="tasks" fallback={<AccessDenied module="tasks" />}>
                   <PermissionGate permission="task.view" fallback={<AccessDenied />}>
-                    <TasksPage />
+                    <DemoPagesGate title="Tasks Board" icon={<ChecklistIcon size={26} />}>
+                      <TasksPage />
+                    </DemoPagesGate>
                   </PermissionGate>
                 </ModuleGate>
               }
@@ -547,44 +570,69 @@ function App() {
               element={
                 <ModuleGate module="discovery" fallback={<AccessDenied module="discovery" />}>
                   <PermissionGate anyPermissions={['discovery.view_public', 'discovery.browse', 'discovery:read']} fallback={<AccessDenied />}>
-                    <DiscoveryPage />
-                  </PermissionGate>
-                </ModuleGate>
-              }
-            />
-
-            {/* News & Announcements (Addon) */}
-            <Route
-              path="/news"
-              element={
-                <ModuleGate module="news" fallback={<AccessDenied module="news" />}>
-                  <PermissionGate permission="news.view" fallback={<AccessDenied />}>
-                    <NewsPage />
-                  </PermissionGate>
-                </ModuleGate>
-              }
-            />
-
-            {/* Analytics & Reporting (Addon) */}
-            <Route
-              path="/analytics"
-              element={
-                <ModuleGate module="analytics" fallback={<AccessDenied module="analytics" />}>
-                  <PermissionGate anyPermissions={['analytics.view_basic', 'analytics.view_advanced', 'analytics.view', 'analytics:read']} fallback={<AccessDenied />}>
-                    <AnalyticsPage />
+                    <DemoPagesGate title="Discovery" icon={<SearchIcon size={26} />}>
+                      <DiscoveryPage />
+                    </DemoPagesGate>
                   </PermissionGate>
                 </ModuleGate>
               }
             />
 
             {/* Guests & Hospitality */}
-            <Route path="/guests" element={<GuestsPage />} />
+            <Route
+              path="/guests"
+              element={
+                <ModuleGate module="guests" fallback={<AccessDenied module="guests" />}>
+                  <PermissionGate anyPermissions={['guest:view', 'guest.view', 'guests:view', 'guests.view', 'hospitality:view', 'hospitality.view']} fallback={<AccessDenied />}>
+                    <DemoPagesGate title="Guests & Hospitality" icon={<PersonIcon size={26} />}>
+                      <GuestsPage />
+                    </DemoPagesGate>
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
 
             {/* Communications & Chat */}
-            <Route path="/chat" element={<ChatPage />} />
+            <Route
+              path="/chat"
+              element={
+                <ModuleGate anyOf={['comms', 'chat']} fallback={<AccessDenied module="comms" />}>
+                  <PermissionGate anyPermissions={['comms:view', 'comms.view', 'chat:view', 'chat.view']} fallback={<AccessDenied />}>
+                    <DemoPagesGate title="Communications" icon={<InboxIcon size={26} />}>
+                      <ChatPage />
+                    </DemoPagesGate>
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
 
             {/* Sponsors & Deliverables */}
-            <Route path="/sponsors" element={<SponsorsPage />} />
+            <Route
+              path="/sponsors"
+              element={
+                <ModuleGate module="sponsors" fallback={<AccessDenied module="sponsors" />}>
+                  <PermissionGate anyPermissions={['sponsors:view', 'sponsors.view', 'sponsors:manage', 'sponsors.manage']} fallback={<AccessDenied />}>
+                    <DemoPagesGate title="Sponsors" icon={<StarIcon size={26} />}>
+                      <SponsorsPage />
+                    </DemoPagesGate>
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
+
+            {/* Analytics add-on (demo data; switched on per festival in the SaaS console) */}
+            <Route
+              path="/analytics"
+              element={
+                <ModuleGate module="analytics" fallback={<AccessDenied module="analytics" />}>
+                  <PermissionGate anyPermissions={['analytics.view', 'analytics:view']} fallback={<AccessDenied />}>
+                    <DemoPagesGate title="Analytics" icon={<InsightsIcon size={26} />}>
+                      <AnalyticsPage />
+                    </DemoPagesGate>
+                  </PermissionGate>
+                </ModuleGate>
+              }
+            />
 
             {/* Audience Settings under Settings: /settings/audience */}
             <Route

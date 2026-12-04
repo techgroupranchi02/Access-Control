@@ -10,11 +10,11 @@
 
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 
-export default function ModuleGate({ module, feature, fallback = null, children }) {
+/** `anyOf`: open when any of these modules is on (e.g. Communications = chat or comms). */
+export default function ModuleGate({ module, feature, anyOf, fallback = null, children }) {
   const { isModuleEnabled, isFeatureEnabled } = useFestivalConfig();
-  const targetModule = module || feature;
-
-  const enabled = isModuleEnabled ? isModuleEnabled(targetModule) : isFeatureEnabled(targetModule);
+  const check = (key) => (isModuleEnabled ? isModuleEnabled(key) : isFeatureEnabled(key));
+  const enabled = Array.isArray(anyOf) && anyOf.length ? anyOf.some(check) : check(module || feature);
 
   return enabled ? children : fallback;
 }

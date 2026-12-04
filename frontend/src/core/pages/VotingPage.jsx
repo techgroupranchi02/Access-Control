@@ -6,7 +6,6 @@
  * - Fullscreen Projected Screen QR Modal for projectionists
  * - Real-Time Audience Choice Leaderboard (Bayesian Weighted Scoring & Results Approval Workflow)
  * - Fraud Inspector & Vote Moderation Deck (voiding suspicious entries)
- * - Kashish External API Sync Deck (live sync with kashish-admin.vercel.app, movie & user mappings)
  * - Delegate Reviews & Community Moderation Deck (Phase 7)
  */
 
@@ -32,8 +31,10 @@ import {
   WarningIcon,
   StarIcon,
   DeleteIcon,
-  SearchIcon
+  SearchIcon,
+  OpenInNewIcon, StarBorderIcon
 } from '../components/common/Icons';
+import { notify, confirmAction, promptText } from '../components/common/AppDialogs';
 
 // Helper to format screening date and times safely
 const formatScreeningSchedule = (dateStr, startStr, endStr) => {
@@ -61,27 +62,14 @@ export default function VotingPage() {
   // 'freecomers' (screening QR voting) or 'kashish' (votes come from the Kashish app, docs/adr/0004)
   const [voteSource, setVoteSource] = useState(null);
   const [kashishInitial, setKashishInitial] = useState(null);
-  const [activeTab, setActiveTab] = useState('controller'); // 'controller' | 'leaderboard' | 'fraud' | 'kashish' | 'reviews'
+  const [adjustmentNumber, setAdjustmentNumber] = useState(null);
+  const [activeTab, setActiveTab] = useState('controller'); // 'controller' | 'leaderboard' | 'fraud' | 'reviews'
   const [screenings, setScreenings] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [approvalStatus, setApprovalStatus] = useState({ is_approved: false, approved_at: null, approved_by: null });
   const [flaggedVotes, setFlaggedVotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
-
-  // Kashish Sync State
-  const [syncing, setSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState(null);
-  const [movieMappings, setMovieMappings] = useState([]);
-  const [submissionsList, setSubmissionsList] = useState([]);
-  const [userMappings, setUserMappings] = useState([]);
-  const [syncLogs, setSyncLogs] = useState([]);
-  const [newMapping, setNewMapping] = useState({
-    kashish_movie_id: '',
-    kashish_movie_title: '',
-    freecomers_submission_id: ''
-  });
-  const [savingMapping, setSavingMapping] = useState(false);
 
   // Delegate Reviews State (Phase 7)
   const [reviews, setReviews] = useState([]);
@@ -109,6 +97,7 @@ export default function VotingPage() {
       ]);
       setScreenings(screeningsRes.data.screenings || []);
       setLeaderboard(leaderRes.data.leaderboard || []);
+      setAdjustmentNumber(leaderRes.data.adjustment_number ?? null);
       setApprovalStatus(leaderRes.data.approval || { is_approved: false });
       setFlaggedVotes(flaggedRes.data.flagged || []);
 
@@ -122,22 +111,6 @@ export default function VotingPage() {
       console.error('Failed to load voting data:', err);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchKashishData = async () => {
-    try {
-      const [mappingRes, logsRes, userRes] = await Promise.all([
-        api.get('/kashish-sync/movie-mappings'),
-        api.get('/kashish-sync/sync-logs'),
-        api.get('/kashish-sync/user-mappings?limit=50')
-      ]);
-      setMovieMappings(mappingRes.data.mappings || []);
-      setSubmissionsList(mappingRes.data.submissions || []);
-      setSyncLogs(logsRes.data.logs || []);
-      setUserMappings(userRes.data.mappings || []);
-    } catch (err) {
-      console.error('Failed to load Kashish sync data:', err);
     }
   };
 
@@ -184,9 +157,7 @@ export default function VotingPage() {
 
   useEffect(() => {
     if (voteSource !== 'freecomers') return;
-    if (activeTab === 'kashish') {
-      fetchKashishData();
-    } else if (activeTab === 'reviews') {
+    if (activeTab === 'reviews') {
       fetchModerationReviews();
     }
   }, [activeTab, reviewStatusFilter, reviewSearch, voteSource]);
@@ -195,40 +166,40 @@ export default function VotingPage() {
     try {
       const res = await api.post(`/audience/screenings/${blockId}/open-voting`);
       setScreenings(screenings.map(s => s.id === blockId ? { ...s, voting_status: 'open', qr_token: res.data.qr_token } : s));
-      alert('Voting window is now OPEN! Projectionists can now display the QR code on screen.');
+      notify('Voting window is now OPEN! Projectionists can now display the QR code on screen.');
     } catch (err) {
-      alert('Failed to open voting window.');
+      notify('Failed to open voting window.');
     }
   };
 
   const handleCloseVoting = async (blockId) => {
-    if (!window.confirm('Close voting window for this session and finalize ballot calculation?')) return;
+    if (!await confirmAction('Close voting window for this session and finalize ballot calculation?')) return;
     try {
       await api.post(`/audience/screenings/${blockId}/close-voting`);
       setScreenings(screenings.map(s => s.id === blockId ? { ...s, voting_status: 'closed' } : s));
       fetchData(); // refresh leaderboard
-      alert('Voting window CLOSED. Leaderboard recalculated.');
+      notify('Voting window CLOSED. Leaderboard recalculated.');
     } catch (err) {
-      alert('Failed to close voting window.');
+      notify('Failed to close voting window.');
     }
   };
 
   const handleVoidVote = async (voteId) => {
-    const reason = window.prompt('Reason for voiding this vote (audit record):', 'Duplicate device concentration');
+    const reason = await promptText('Reason for voiding this vote (audit record):', 'Duplicate device concentration');
     if (!reason) return;
 
     try {
       await api.post('/voting/void-vote', { vote_id: voteId, reason });
       setFlaggedVotes(flaggedVotes.filter(v => v.vote_id !== voteId));
       fetchData(); // refresh scores
-      alert('Vote voided.');
+      notify('Vote voided.');
     } catch (err) {
-      alert('Failed to void vote.');
+      notify('Failed to void vote.');
     }
   };
 
   const handleApproveResults = async () => {
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       'Are you sure you want to approve and publish the official Audience Choice Award standings?\n\n' +
       'This will certify the scores and lock the official standing ranks.'
     );
@@ -237,58 +208,12 @@ export default function VotingPage() {
     try {
       setApproving(true);
       const res = await api.post('/voting/approve-results');
-      alert(res.data.message || 'Results approved and published successfully!');
+      notify(res.data.message || 'Results approved and published successfully!');
       fetchData();
     } catch (err) {
-      alert('Failed to approve results: ' + (err.response?.data?.error || err.message));
+      notify('Failed to approve results: ' + (err.response?.data?.error || err.message));
     } finally {
       setApproving(false);
-    }
-  };
-
-  const handleSyncKashishVotes = async () => {
-    try {
-      setSyncing(true);
-      setSyncResult(null);
-      const res = await api.post('/kashish-sync/sync-votes');
-      setSyncResult(res.data.summary);
-      alert(res.data.message || 'Kashish sync completed successfully!');
-      fetchKashishData();
-      fetchData();
-    } catch (err) {
-      alert('Sync failed: ' + (err.response?.data?.error || err.message));
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const handleSaveMovieMapping = async (e) => {
-    e.preventDefault();
-    if (!newMapping.kashish_movie_id || !newMapping.freecomers_submission_id) {
-      alert('Please fill in both Kashish Movie ID and Freecomers Film.');
-      return;
-    }
-
-    try {
-      setSavingMapping(true);
-      await api.post('/kashish-sync/movie-mappings', newMapping);
-      setNewMapping({ kashish_movie_id: '', kashish_movie_title: '', freecomers_submission_id: '' });
-      fetchKashishData();
-      alert('Movie mapping saved successfully!');
-    } catch (err) {
-      alert('Failed to save mapping: ' + (err.response?.data?.error || err.message));
-    } finally {
-      setSavingMapping(false);
-    }
-  };
-
-  const handleDeleteMovieMapping = async (id) => {
-    if (!window.confirm('Remove this movie mapping?')) return;
-    try {
-      await api.delete(`/kashish-sync/movie-mappings/${id}`);
-      fetchKashishData();
-    } catch (err) {
-      alert('Failed to delete mapping: ' + (err.response?.data?.error || err.message));
     }
   };
 
@@ -297,17 +222,17 @@ export default function VotingPage() {
       await api.put(`/audience/reviews/${reviewId}/moderate`, { status: newStatus });
       fetchModerationReviews();
     } catch (err) {
-      alert('Failed to update review status: ' + (err.response?.data?.error || err.message));
+      notify('Failed to update review status: ' + (err.response?.data?.error || err.message));
     }
   };
 
   const handleDeleteReview = async (reviewId) => {
-    if (!window.confirm('Are you sure you want to permanently delete this review?')) return;
+    if (!await confirmAction('Are you sure you want to permanently delete this review?')) return;
     try {
       await api.delete(`/audience/reviews/${reviewId}`);
       fetchModerationReviews();
     } catch (err) {
-      alert('Failed to delete review: ' + (err.response?.data?.error || err.message));
+      notify('Failed to delete review: ' + (err.response?.data?.error || err.message));
     }
   };
 
@@ -344,9 +269,6 @@ export default function VotingPage() {
           <h1 className="fc-page-title" style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
             Voting
           </h1>
-          <p className="fc-page-subtitle" style={{ color: 'var(--fc-text-muted)', marginTop: '4px', fontSize: '0.9rem' }}>
-            Auditorium voting window triggers, cinema screen QR projector, Bayesian statistical scoring, Kashish API sync & Delegate Reviews
-          </p>
           {/* The layout follows the festival's vote source (a per-database setting, docs/adr/0004):
               say so, so a festival that should use the Kashish app is easy to spot and fix */}
           {canEditSettings && (
@@ -424,27 +346,6 @@ export default function VotingPage() {
           >
             <ShieldIcon size={14} />
             <span>Fraud Audit ({flaggedVotes.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('kashish')}
-            style={{
-              padding: '8px 16px',
-              border: 'none',
-              borderRadius: '6px',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-              background: activeTab === 'kashish' ? 'var(--fc-surface-card)' : 'transparent',
-              color: activeTab === 'kashish' ? 'var(--fc-text-main)' : 'var(--fc-text-muted)',
-              boxShadow: activeTab === 'kashish' ? 'var(--shadow-sm)' : 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <SyncIcon size={14} />
-            <span>Kashish Sync</span>
           </button>
           <button
             type="button"
@@ -527,7 +428,7 @@ export default function VotingPage() {
 
                   <div style={{ color: 'var(--fc-text-muted)', fontSize: '0.85rem', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                      <PlaceIcon size={14} /> <span>{s.venue_name || 'Main Cinema Hall'}</span>
+                      <PlaceIcon size={14} /> <span>{s.venue_name || 'Venue not set'}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <ScheduleIcon size={14} /> <span>{formatScreeningSchedule(s.screening_date, s.start_time, s.end_time)}</span>
@@ -700,7 +601,7 @@ export default function VotingPage() {
                   boxShadow: 'var(--shadow-sm)'
                 }}
               >
-                Open Winners Screen ↗
+                Open Winners Screen <OpenInNewIcon size={13} />
               </a>
             )}
 
@@ -732,7 +633,7 @@ export default function VotingPage() {
                 Official Audience Choice Award Standings
               </h2>
               <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--fc-text-muted)' }}>
-                Ranked by Bayesian Adjusted Score (adjustment parameter m = 10) · Tie-break: total votes → raw average
+                Ranked by Bayesian score{adjustmentNumber != null ? ` (m = ${adjustmentNumber})` : ''} · Ties: more votes, then higher average
               </p>
             </div>
             <button
@@ -751,9 +652,9 @@ export default function VotingPage() {
                   <th style={{ padding: '12px 14px' }}>Rank</th>
                   <th style={{ padding: '12px 14px' }}>Film Title & Director</th>
                   <th style={{ padding: '12px 14px' }}>Category</th>
-                  <th style={{ padding: '12px 14px' }}>Total Votes (v)</th>
-                  <th style={{ padding: '12px 14px' }}>Raw Avg (R)</th>
-                  <th style={{ padding: '12px 14px' }}>Bayesian Score (W)</th>
+                  <th style={{ padding: '12px 14px' }}>Votes</th>
+                  <th style={{ padding: '12px 14px' }}>Average</th>
+                  <th style={{ padding: '12px 14px' }}>Score</th>
                   <th style={{ padding: '12px 14px' }}>Ratings</th>
                   <th style={{ padding: '12px 14px' }}>Quorum Status</th>
                 </tr>
@@ -768,7 +669,7 @@ export default function VotingPage() {
                       </td>
                       <td style={{ padding: '12px 14px' }}>
                         <div style={{ fontWeight: 700, color: 'var(--fc-text-main)', fontSize: '0.95rem' }}>{item.film_title}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)' }}>Directed by {item.director} · {item.runtime} mins</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)' }}>{[item.director && `Directed by ${item.director}`, item.runtime && `${item.runtime} mins`].filter(Boolean).join(' · ')}</div>
                       </td>
                       <td style={{ padding: '12px 14px', color: 'var(--fc-text-secondary)' }}>
                         <span style={{ background: 'var(--fc-surface)', border: '1px solid var(--fc-border)', padding: '3px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600, color: 'var(--fc-text-secondary)' }}>
@@ -779,7 +680,7 @@ export default function VotingPage() {
                         {item.total_votes}
                       </td>
                       <td style={{ padding: '12px 14px', color: 'var(--fc-text-muted)' }}>
-                        {parseFloat(item.raw_average).toFixed(2)} ★
+                        {parseFloat(item.raw_average).toFixed(2)} <StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} />
                       </td>
                       <td style={{ padding: '12px 14px' }}>
                         <strong style={{ fontSize: '1.1rem', color: isTop3 ? 'var(--fc-success-text)' : 'var(--fc-text-main)' }}>
@@ -792,8 +693,8 @@ export default function VotingPage() {
                         </span>
                       </td>
                       <td style={{ padding: '12px 14px' }}>
-                        <span style={{ color: 'var(--fc-success-text)', fontWeight: 700, fontSize: '0.8rem', background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.3)', padding: '3px 8px', borderRadius: '4px' }}>
-                          Eligible
+                        <span style={{ color: item.has_quorum ? 'var(--fc-success-text)' : 'var(--fc-text-muted)', fontWeight: 600, fontSize: '0.8rem' }}>
+                          {item.has_quorum ? 'Eligible' : 'Needs more votes'}
                         </span>
                       </td>
                     </tr>
@@ -832,7 +733,7 @@ export default function VotingPage() {
                   <tr key={v.vote_id} style={{ borderBottom: '1px solid var(--fc-border-subtle, var(--fc-border))' }}>
                     <td style={{ padding: '10px', fontWeight: 600, color: 'var(--fc-text-main)' }}>{v.film_title}</td>
                     <td style={{ padding: '10px', color: 'var(--fc-text-secondary)' }}>{v.attendee_name} ({v.attendee_phone})</td>
-                    <td style={{ padding: '10px', fontWeight: 700, color: 'var(--fc-warning-text)' }}>{v.rating} ★</td>
+                    <td style={{ padding: '10px', fontWeight: 700, color: 'var(--fc-warning-text)' }}>{v.rating} <StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /></td>
                     <td style={{ padding: '10px', color: 'var(--fc-danger-text)' }}>{v.status}</td>
                     <td style={{ padding: '10px', color: 'var(--fc-text-muted)', fontSize: '0.75rem' }}>{v.ip_address}</td>
                     <td style={{ padding: '10px' }}>
@@ -852,317 +753,6 @@ export default function VotingPage() {
         </div>
       )}
 
-      {/* ── TAB 4: KASHISH EXTERNAL SYNC DECK ──────────────────────────────── */}
-      {activeTab === 'kashish' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* Top Sync Card */}
-          <div className="fc-card" style={{ background: 'var(--fc-surface-card)', borderRadius: '12px', border: '1px solid var(--fc-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-              <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
-                  Kashish External Votes Sync & Mapping Deck
-                </h2>
-                <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--fc-text-muted)' }}>
-                  Live API integration with Kashish external voting portal (<code>kashish-admin.vercel.app/api/v1/votes</code>)
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSyncKashishVotes}
-                disabled={syncing}
-                style={{
-                  background: 'var(--color-primary, var(--fc-info))',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '10px 22px',
-                  borderRadius: '8px',
-                  fontWeight: 700,
-                  fontSize: '0.9rem',
-                  cursor: syncing ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: 'var(--shadow-sm)'
-                }}
-              >
-                <SyncIcon size={16} style={{ animation: syncing ? 'spin 1s linear infinite' : 'none' }} />
-                <span>{syncing ? 'Syncing Votes from Kashish...' : 'Sync Kashish Votes'}</span>
-              </button>
-            </div>
-
-            {/* Sync Summary Result Banner */}
-            {syncResult && (
-              <div style={{
-                marginTop: '20px',
-                padding: '16px 20px',
-                borderRadius: '8px',
-                background: 'rgba(37, 99, 235, 0.08)',
-                border: '1px solid rgba(37, 99, 235, 0.25)',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: '12px'
-              }}>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Total Fetched</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--fc-text-main)' }}>{syncResult.total_fetched}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>New Votes Created</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--fc-success-text)' }}>+{syncResult.new_votes_created}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Duplicates Skipped</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--fc-text-secondary)' }}>{syncResult.duplicate_skipped}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Users Auto-Matched</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--fc-info-text)' }}>{syncResult.users_auto_matched}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Users Auto-Created</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--fc-info-text)' }}>{syncResult.users_auto_created}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Unmapped Movies</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: syncResult.movies_unmapped > 0 ? 'var(--fc-danger-text)' : 'var(--fc-success-text)' }}>{syncResult.movies_unmapped}</div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Movie Mapping Manager */}
-          <div className="fc-card" style={{ background: 'var(--fc-surface-card)', borderRadius: '12px', border: '1px solid var(--fc-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 8px 0', color: 'var(--fc-text-main)' }}>
-              Movie Document ID Mappings ({movieMappings.length})
-            </h3>
-            <p style={{ margin: '0 0 18px 0', fontSize: '0.85rem', color: 'var(--fc-text-muted)' }}>
-              Map external Kashish Movie IDs to Freecomers Film Submissions for accurate ballot attribution.
-            </p>
-
-            {/* Add Mapping Form */}
-            <form onSubmit={handleSaveMovieMapping} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr)) 120px', gap: '12px', marginBottom: '20px', background: 'var(--fc-surface)', padding: '16px', borderRadius: '8px', border: '1px solid var(--fc-border)' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--fc-text-secondary)', marginBottom: '4px' }}>
-                  Kashish Movie ID *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. sJAx6OQQJs9u7laSzWnB"
-                  value={newMapping.kashish_movie_id}
-                  onChange={(e) => setNewMapping({ ...newMapping, kashish_movie_id: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface-card)', color: 'var(--fc-text-main)', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--fc-text-secondary)', marginBottom: '4px' }}>
-                  Kashish Movie Title (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. A (DIS)LIKED STORY"
-                  value={newMapping.kashish_movie_title}
-                  onChange={(e) => setNewMapping({ ...newMapping, kashish_movie_title: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface-card)', color: 'var(--fc-text-main)', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--fc-text-secondary)', marginBottom: '4px' }}>
-                  Target Freecomers Submission *
-                </label>
-                <select
-                  value={newMapping.freecomers_submission_id}
-                  onChange={(e) => setNewMapping({ ...newMapping, freecomers_submission_id: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface-card)', color: 'var(--fc-text-main)', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                  required
-                >
-                  <option value="">-- Select Film Submission --</option>
-                  {submissionsList.map(s => (
-                    <option key={s.id} value={s.id}>
-                      #{s.id} - {s.title} ({s.director || 'Unknown Director'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                <button
-                  type="submit"
-                  disabled={savingMapping}
-                  style={{
-                    width: '100%',
-                    padding: '8px 14px',
-                    background: 'var(--fc-success)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    cursor: savingMapping ? 'not-allowed' : 'pointer'
-                  }}
-                >
-                  {savingMapping ? 'Saving...' : '+ Map Movie'}
-                </button>
-              </div>
-            </form>
-
-            {/* Mappings Table */}
-            {movieMappings.length === 0 ? (
-              <div style={{ padding: '20px', textAlign: 'center', color: 'var(--fc-text-muted)', fontSize: '0.85rem' }}>
-                No movie mappings configured yet. Click "Sync Kashish Votes" to automatically map titles, or add manual mappings above.
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr style={{ background: 'var(--fc-surface)', borderBottom: '1px solid var(--fc-border)', textAlign: 'left', color: 'var(--fc-text-secondary)' }}>
-                      <th style={{ padding: '10px 12px' }}>Kashish Movie ID</th>
-                      <th style={{ padding: '10px 12px' }}>Kashish Title</th>
-                      <th style={{ padding: '10px 12px' }}>Freecomers Film Title</th>
-                      <th style={{ padding: '10px 12px' }}>Created Date</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {movieMappings.map(m => (
-                      <tr key={m.id} style={{ borderBottom: '1px solid var(--fc-border-subtle, var(--fc-border))' }}>
-                        <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontWeight: 600 }}>{m.kashish_movie_id}</td>
-                        <td style={{ padding: '10px 12px' }}>{m.kashish_movie_title || '—'}</td>
-                        <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fc-text-main)' }}>
-                          #{m.freecomers_submission_id} — {m.freecomers_film_title || 'Linked Film'}
-                        </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--fc-text-muted)' }}>
-                          {new Date(m.created_at).toLocaleDateString()}
-                        </td>
-                        <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteMovieMapping(m.id)}
-                            style={{ background: 'none', border: 'none', color: 'var(--fc-danger-text)', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
-                          >
-                            Remove
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Sync History Logs */}
-          <div className="fc-card" style={{ background: 'var(--fc-surface-card)', borderRadius: '12px', border: '1px solid var(--fc-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 16px 0', color: 'var(--fc-text-main)' }}>
-              Recent API Sync Operations
-            </h3>
-            {syncLogs.length === 0 ? (
-              <div style={{ padding: '20px', textAlign: 'center', color: 'var(--fc-text-muted)', fontSize: '0.85rem' }}>
-                No sync logs recorded yet.
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr style={{ background: 'var(--fc-surface)', borderBottom: '1px solid var(--fc-border)', textAlign: 'left', color: 'var(--fc-text-secondary)' }}>
-                      <th style={{ padding: '10px 12px' }}>Started At</th>
-                      <th style={{ padding: '10px 12px' }}>Status</th>
-                      <th style={{ padding: '10px 12px' }}>Fetched</th>
-                      <th style={{ padding: '10px 12px' }}>New Votes</th>
-                      <th style={{ padding: '10px 12px' }}>Duplicates</th>
-                      <th style={{ padding: '10px 12px' }}>Users Auto-Matched</th>
-                      <th style={{ padding: '10px 12px' }}>Users Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {syncLogs.map(log => (
-                      <tr key={log.id} style={{ borderBottom: '1px solid var(--fc-border-subtle, var(--fc-border))' }}>
-                        <td style={{ padding: '10px 12px', color: 'var(--fc-text-muted)' }}>
-                          {new Date(log.started_at).toLocaleString()}
-                        </td>
-                        <td style={{ padding: '10px 12px' }}>
-                          <span style={{
-                            padding: '3px 8px',
-                            borderRadius: '4px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                            background: log.status === 'completed' ? 'rgba(16, 185, 129, 0.15)' : log.status === 'failed' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                            color: log.status === 'completed' ? 'var(--fc-success-text)' : log.status === 'failed' ? 'var(--fc-danger-text)' : 'var(--fc-warning-text)'
-                          }}>
-                            {log.status}
-                          </span>
-                        </td>
-                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>{log.total_fetched}</td>
-                        <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fc-success-text)' }}>+{log.new_votes_created}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--fc-text-secondary)' }}>{log.duplicate_skipped}</td>
-                        <td style={{ padding: '10px 12px' }}>{log.users_auto_matched}</td>
-                        <td style={{ padding: '10px 12px' }}>{log.users_auto_created}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* User Mappings Table */}
-          <div className="fc-card" style={{ background: 'var(--fc-surface-card)', borderRadius: '12px', border: '1px solid var(--fc-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 16px 0', color: 'var(--fc-text-main)' }}>
-              Synced Kashish Users ({userMappings.length})
-            </h3>
-            {userMappings.length === 0 ? (
-              <div style={{ padding: '20px', textAlign: 'center', color: 'var(--fc-text-muted)', fontSize: '0.85rem' }}>
-                No users mapped yet. Users will be automatically mapped or created during sync.
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr style={{ background: 'var(--fc-surface)', borderBottom: '1px solid var(--fc-border)', textAlign: 'left', color: 'var(--fc-text-secondary)' }}>
-                      <th style={{ padding: '10px 12px' }}>Kashish User ID</th>
-                      <th style={{ padding: '10px 12px' }}>Name</th>
-                      <th style={{ padding: '10px 12px' }}>Email</th>
-                      <th style={{ padding: '10px 12px' }}>Mobile</th>
-                      <th style={{ padding: '10px 12px' }}>Freecomers Attendee #</th>
-                      <th style={{ padding: '10px 12px' }}>Matched Method</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {userMappings.map(u => (
-                      <tr key={u.id} style={{ borderBottom: '1px solid var(--fc-border-subtle, var(--fc-border))' }}>
-                        <td style={{ padding: '10px 12px', fontFamily: 'monospace' }}>{u.kashish_user_id}</td>
-                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>{u.kashish_user_name || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>{u.kashish_user_email || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>{u.kashish_user_mobile || '—'}</td>
-                        <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fc-brand, var(--fc-brand-text))' }}>
-                          #{u.freecomers_attendee_id}
-                        </td>
-                        <td style={{ padding: '10px 12px' }}>
-                          <span style={{
-                            padding: '3px 8px',
-                            borderRadius: '4px',
-                            fontSize: '0.75rem',
-                            background: u.matched_by === 'email' ? 'rgba(99, 102, 241, 0.12)' : u.matched_by === 'phone' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(14, 165, 233, 0.12)',
-                            color: u.matched_by === 'email' ? 'var(--fc-info-text)' : u.matched_by === 'phone' ? 'var(--fc-success-text)' : 'var(--fc-text-muted)'
-                          }}>
-                            {u.matched_by}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 5: DELEGATE REVIEWS MODERATION (PHASE 7) ─────────────────────── */}
       {activeTab === 'reviews' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
@@ -1182,12 +772,12 @@ export default function VotingPage() {
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--fc-text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <StarIcon size={16} style={{ color: 'var(--fc-warning-text)' }} />
-                <span>Delegate Reviews & Community Moderation (Phase 7)</span>
+                <span>Delegate Reviews & Community Moderation</span>
               </div>
               <p style={{ margin: '4px 0 0 0', fontSize: '0.825rem', color: 'var(--fc-text-muted)', lineHeight: 1.4 }}>
                 Delegates can submit written reviews and 1–5 star ratings for festival films. Approved reviews are displayed publicly on film pages.
                 <strong style={{ color: 'var(--fc-text-main)', marginLeft: '4px' }}>
-                  Per Kashish Festival rules, reviews are qualitative only and never impact official Audience Choice Award Bayesian vote scores.
+                  Reviews are qualitative only and never affect the Audience Choice scores.
                 </strong>
               </p>
             </div>
@@ -1396,7 +986,7 @@ export default function VotingPage() {
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', color: 'var(--fc-warning-text)' }}>
                                 {[1, 2, 3, 4, 5].map((star) => (
                                   <span key={star} style={{ fontSize: '13px' }}>
-                                    {star <= rev.review_stars ? '★' : '☆'}
+                                    {star <= rev.review_stars ? <StarIcon size={14} style={{ color: 'var(--fc-warning-text)' }} /> : <StarBorderIcon size={14} style={{ color: 'var(--fc-text-light)' }} />}
                                   </span>
                                 ))}
                                 <span style={{ marginLeft: '4px', fontWeight: 700, fontSize: '0.8rem', color: 'var(--fc-text-main)' }}>
@@ -1535,13 +1125,13 @@ export default function VotingPage() {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
           <div style={{ background: '#0f172a', border: '2px solid #334155', borderRadius: '16px', maxWidth: '640px', width: '90%', padding: '36px', textAlign: 'center', color: '#fff', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
             <div style={{ fontSize: '0.85rem', letterSpacing: '0.15em', fontWeight: 800, color: '#fca5a5', textTransform: 'uppercase', marginBottom: '8px' }}>
-              KASHISH PRIDE FILM FESTIVAL · AUDIENCE CHOICE AWARD
+              {[currentFestival?.name, 'Audience Choice Award'].filter(Boolean).join(' · ')}
             </div>
             <h2 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 4px 0' }}>
               Rate This Screening!
             </h2>
             <p style={{ color: '#94a3b8', margin: '0 0 24px 0', fontSize: '1rem' }}>
-              {projectorModal.title} · {projectorModal.venue_name}
+              {[projectorModal.title, projectorModal.venue_name].filter(Boolean).join(' · ')}
             </p>
 
             {/* Simulated Clean QR Code Graphic for Projection */}
@@ -1559,7 +1149,7 @@ export default function VotingPage() {
                   rel="noreferrer"
                   style={{ color: '#7dd3fc', fontSize: '0.85rem', textDecoration: 'underline', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                 >
-                  ↗ Open Voter Ballot Directly in New Tab
+                  <OpenInNewIcon size={13} /> Open Voter Ballot Directly in New Tab
                 </a>
               </div>
             </div>

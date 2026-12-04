@@ -4,14 +4,20 @@
  * Placeholder until the real festival overview is built. All earlier demo figures
  * (submission / team / task counts, the sample logistics alert and launchpad) were
  * hard-coded, so the page now shows a "Coming soon" state instead of fake data.
+ *
+ * Demo festivals (festival config demo.dashboard, from DEMO_DASHBOARD_EVENT_IDS; ADR 0011) see the demo festival
+ * overview instead (components/dashboard/DemoDashboard.jsx). Every other festival keeps "Coming soon".
  */
 
 import React from 'react';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 import { DashboardIcon } from '../components/common/Icons';
+import DemoDashboard from '../components/dashboard/DemoDashboard';
 
 export default function DashboardPage() {
-  const { currentFestival } = useFestivalConfig() || {};
+  const { currentFestival, demo } = useFestivalConfig() || {};
+
+  if (demo?.dashboard) return <DemoDashboard festivalName={currentFestival?.name} />;
 
   return (
     <div className="fc-dashboard-page">

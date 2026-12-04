@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import SearchInput from '../common/SearchInput';
 import Pagination from '../common/Pagination';
-import { CloseIcon, FileDownloadIcon } from '../common/Icons';
+import { CloseIcon, FileDownloadIcon, StarIcon } from '../common/Icons';
 
 const PAGE_SIZE = 25;
 
@@ -154,7 +154,7 @@ export default function KashishVoteListDialog({ group, label, hint, onClose }) {
                     </td>
                     <td data-label="Film">
                       <div className="fc-kvl-strong">{v.film.title}</div>
-                      {v.stars !== null && <div className="fc-kvl-sub">{v.stars} ★</div>}
+                      {v.stars !== null && <div className="fc-kvl-sub">{v.stars} <StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /></div>}
                     </td>
                     <td data-label="Voted" className="fc-kvl-nowrap">{formatDateTime(v.voted_at, true)}</td>
                     {showDelegate && (

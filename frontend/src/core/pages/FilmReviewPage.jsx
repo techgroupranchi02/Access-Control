@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 import ScreenerVideoPlayer from '../components/submissions/ScreenerVideoPlayer';
 import { StarIcon, StarBorderIcon, CheckCircleIcon, CheckIcon, CloseIcon, LockIcon } from '../components/common/Icons';
+import { notify } from '../components/common/AppDialogs';
 
 const DEFAULT_CRITERIA = [
   { key: 'screenplay', title: 'Screenplay', defaultScore: 4 },
@@ -91,7 +92,7 @@ export default function FilmReviewPage() {
 
       try {
         const res = await api.get(`/submissions/${id}`, {
-          headers: currentFestival?.id ? { 'X-Festival-Id': currentFestival.id } : {},
+          headers: currentFestival?.id ? { 'X-Event-Id': currentFestival.id } : {},
         });
         const filmData = res.data;
         if (!isMounted) return;
@@ -176,7 +177,7 @@ export default function FilmReviewPage() {
     async function loadQueue() {
       try {
         const res = await api.get('/submissions', {
-          headers: currentFestival?.id ? { 'X-Festival-Id': currentFestival.id } : {},
+          headers: currentFestival?.id ? { 'X-Event-Id': currentFestival.id } : {},
         });
         const allFilms = res.data?.data || [];
         const currentId = parseInt(id, 10);
@@ -237,7 +238,7 @@ export default function FilmReviewPage() {
       };
 
       await api.post('/reviews/scorecard', payload, {
-        headers: currentFestival?.id ? { 'X-Festival-Id': currentFestival.id } : {},
+        headers: currentFestival?.id ? { 'X-Event-Id': currentFestival.id } : {},
       });
 
       setSavedSuccess(true);
@@ -248,7 +249,7 @@ export default function FilmReviewPage() {
       }, 50);
     } catch (err) {
       console.error('Error saving score:', err);
-      alert(err.response?.data?.error || 'Failed to save score. Please check your network connection.');
+      notify(err.response?.data?.error || 'Failed to save score. Please check your network connection.');
     } finally {
       setSubmitting(false);
     }
@@ -303,9 +304,10 @@ export default function FilmReviewPage() {
     criteriaList.some((c) => c.is_award_category)
   );
 
-  const stageDisplay = isAwardCategoryMode
-    ? 'Jury & Voting (Award Categories)'
-    : (film.current_stage_name || (roundNumber === 2 ? 'Round 2: Consideration' : 'Round 1: Screening'));
+  // The film's real stage name (award-category scoring is noted, not used as a made-up stage name)
+  const stageDisplay = film.current_stage_name
+    ? (isAwardCategoryMode ? `${film.current_stage_name} (award categories)` : film.current_stage_name)
+    : (isAwardCategoryMode ? 'Award categories' : `Round ${roundNumber}`);
 
   return (
     <div className="fc-review-page-wrapper animate-fade-in">
@@ -336,8 +338,7 @@ export default function FilmReviewPage() {
           </div>
 
           <div className="fc-review-film-subtitle">
-            {film.director || 'Filmmaker'} · {film.runtime ? `${film.runtime} min` : '16 min'} · {film.category || 'Short Film'}
-            {film.country ? ` · ${film.country}` : ''}
+            {[film.director, film.runtime && `${film.runtime} min`, film.category, film.country].filter(Boolean).join(' · ')}
           </div>
 
           <div className="fc-review-screener-btn-wrap">
@@ -500,7 +501,7 @@ export default function FilmReviewPage() {
               <div className="fc-screener-modal-info">
                 <span className="fc-screener-modal-title">{film.title}</span>
                 <span className="fc-screener-modal-sub">
-                  {film.director ? `Directed by ${film.director}` : ''} · {film.runtime ? `${film.runtime}m` : '16m'} · DRM Protected
+                  {[film.director && `Directed by ${film.director}`, film.runtime && `${film.runtime} min`].filter(Boolean).join(' · ')}
                 </span>
               </div>
               <button
@@ -524,9 +525,7 @@ export default function FilmReviewPage() {
             </div>
 
             <div className="fc-screener-modal-footer">
-              <span style={{ fontSize: '12px', color: 'var(--fc-text-secondary)' }}>
-                Secure Jury Screening · Freecomers Festival Platform
-              </span>
+              <span />
               <button
                 type="button"
                 className="fc-btn fc-btn-primary fc-btn-sm"

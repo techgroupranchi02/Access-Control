@@ -321,6 +321,11 @@ async function toggleFestivalModule(req, res) {
     if (isEnabled) {
       await query('INSERT IGNORE INTO events_modules (event_id, module_id) VALUES (?, ?)', [eventId, moduleId]);
     } else {
+      // Core modules are on for every festival and can't be switched off.
+      const mod = await query('SELECT type, label FROM modules WHERE id = ? LIMIT 1', [moduleId]);
+      if (mod[0]?.type === 'core') {
+        return res.status(400).json({ error: `${mod[0].label} is a core module and can't be switched off.` });
+      }
       await query('DELETE FROM events_modules WHERE event_id = ? AND module_id = ?', [eventId, moduleId]);
     }
 
@@ -461,7 +466,11 @@ async function generateLaunchToken(req, res) {
     if (adminRows.length === 0) {
       adminRows = await query('SELECT id, name, email FROM admins ORDER BY id ASC LIMIT 1');
     }
-    const adminUser = adminRows.length > 0 ? adminRows[0] : { id: 1, name: 'Freecomers Administrator', email: 'freecomersfilmworks@gmail.com' };
+    if (adminRows.length === 0) {
+      // Never sign as a made-up admin (fixed id and email; ADR 0007): the token must name a real admins row
+      return res.status(403).json({ error: 'No Freecomers admin account found to sign in as.' });
+    }
+    const adminUser = adminRows[0];
 
     // Sign launch JWT with role: admin, isSuperAdmin: true, targetFestivalId: eventId
     const token = jwt.sign(

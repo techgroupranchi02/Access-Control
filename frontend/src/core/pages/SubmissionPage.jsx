@@ -15,6 +15,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { isDemoSubmissions, downloadDemoCsv } from '../demo/submissions';
 import { useAuth } from '../hooks/useAuth';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 import FilmDetailDrawer from '../components/submissions/FilmDetailDrawer';
@@ -43,8 +44,9 @@ import {
   AddIcon,
   ArrowForwardIcon,
   SettingsIcon,
-  LockIcon
+  FlagIcon
 } from '../components/common/Icons';
+import { notify, confirmAction, promptText } from '../components/common/AppDialogs';
 
 const STANDARD_FLAGS = [
   { id: 'flag-high-priority', label: 'High Priority', color: 'var(--fc-danger-text)' },
@@ -196,6 +198,7 @@ export default function SubmissionPage() {
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [selectedRuntime, setSelectedRuntime] = useState('all');
   const [availableCountries, setAvailableCountries] = useState([]);
+  const [availableCategories, setAvailableCategories] = useState([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   // Table Interaction
@@ -319,7 +322,6 @@ export default function SubmissionPage() {
   // Fetch available jury members for assignments
   useEffect(() => {
     api.get('/reviews/jury')
-      .catch(() => api.get('/reviews/judges'))
       .then(res => {
         setAvailableJury(res.data?.data || []);
       })
@@ -362,6 +364,9 @@ export default function SubmissionPage() {
       setSubmissions(res.data.data || []);
       setCounts(res.data.counts || {});
       setFlags(res.data.flags || []);
+      if (res.data.availableCategories) {
+        setAvailableCategories(res.data.availableCategories);
+      }
       if (res.data.availableCountries) {
         setAvailableCountries(res.data.availableCountries);
       }
@@ -475,15 +480,14 @@ export default function SubmissionPage() {
     );
   };
 
-  // Category options
+  // Category options: the festival's own categories plus any category already on a film (nothing fixed)
   const categoriesList = useMemo(() => {
-    const set = new Set();
+    const set = new Set(availableCategories);
     submissions.forEach(s => {
       if (s.category) set.add(s.category);
     });
-    ['Documentary', 'Short Film', 'Feature Film', 'Animation', 'Student Film'].forEach(c => set.add(c));
     return Array.from(set).sort();
-  }, [submissions]);
+  }, [submissions, availableCategories]);
 
   // Active filter count and handlers
   const activeFilterCount = useMemo(() => {
@@ -569,7 +573,7 @@ export default function SubmissionPage() {
       showToast(`Category updated to "${newCategory}"`);
     } catch (err) {
       console.error('Failed to update category:', err);
-      alert('Failed to update category.');
+      notify('Failed to update category.');
     }
   };
 
@@ -582,14 +586,14 @@ export default function SubmissionPage() {
       fetchSubmissions();
     } catch (err) {
       console.error('Failed to advance film:', err);
-      alert(err.response?.data?.error || 'Failed to advance film.');
+      notify(err.response?.data?.error || 'Failed to advance film.');
     }
   };
 
   // Bulk Actions
   const handleBulkAdvance = async () => {
     if (selectedFilmIds.length === 0) return;
-    if (!window.confirm(`Advance ${selectedFilmIds.length} selected film(s) to their next sequential stage?`)) return;
+    if (!await confirmAction(`Advance ${selectedFilmIds.length} selected film(s) to their next sequential stage?`)) return;
 
     try {
       const res = await api.post('/submissions/bulk-advance', { 
@@ -601,16 +605,16 @@ export default function SubmissionPage() {
       fetchSubmissions();
     } catch (err) {
       console.error('Bulk advance error:', err);
-      alert(err.response?.data?.error || 'Failed to bulk advance films.');
+      notify(err.response?.data?.error || 'Failed to bulk advance films.');
     }
   };
 
   const handleBulkReject = async () => {
     if (selectedFilmIds.length === 0) return;
-    const reason = window.prompt(`Provide a rejection reason for ${selectedFilmIds.length} films (min 10 characters):`, 'Does not meet program criteria.');
+    const reason = await promptText(`Provide a rejection reason for ${selectedFilmIds.length} films (min 10 characters):`, 'Does not meet program criteria.');
     if (!reason) return;
     if (reason.trim().length < 10) {
-      alert('Rejection reason must be at least 10 characters.');
+      notify('Rejection reason must be at least 10 characters.');
       return;
     }
 
@@ -625,12 +629,13 @@ export default function SubmissionPage() {
       fetchSubmissions();
     } catch (err) {
       console.error('Bulk reject error:', err);
-      alert(err.response?.data?.error || 'Failed to bulk reject films.');
+      notify(err.response?.data?.error || 'Failed to bulk reject films.');
     }
   };
 
   // Export CSV
   const handleExportCsv = () => {
+    if (isDemoSubmissions(currentFestival?.id)) { downloadDemoCsv(currentFestival.id, activeStageId); return; }
     const token = localStorage.getItem('token');
     const url = `/api/submissions/export${activeStageId ? `?stage_id=${activeStageId}` : ''}`;
     window.open(url, '_blank');
@@ -704,15 +709,13 @@ export default function SubmissionPage() {
             ? (isJuryUser ? 'My Activity Log' : 'Festival Activity Log')
             : (isJuryUser ? 'Assigned Submissions' : 'Submissions Hub')}
         </h1>
-        <p className="fc-page-subtitle">
-          {activeScope === 'activity'
-            ? (isJuryUser
-                ? 'Immutable audit trail of your submitted reviews, scorecards, and evaluations'
-                : 'Immutable audit trail of all festival submissions, stage advancements, jury reviews, and winner declarations')
-            : (isJuryUser
-                ? `Your Jury Screening Queue · ${submissions.length} assigned ${submissions.length === 1 ? 'film' : 'films'}`
-                : `Sequential Review Pipeline & Master Catalog · ${counts.total != null ? counts.total : submissions.length} total entries`)}
-        </p>
+        {activeScope !== 'activity' && (
+          <p className="fc-page-subtitle">
+            {isJuryUser
+              ? `Your Jury Screening Queue · ${submissions.length} assigned ${submissions.length === 1 ? 'film' : 'films'}`
+              : `${counts.total != null ? counts.total : submissions.length} total entries`}
+          </p>
+        )}
       </div>
 
       {/* ── HIGH-LEVEL SCOPE NAVIGATION TABS (All Films, New Submissions, Under Review, Rejected, Activity Log) ── */}
@@ -1003,7 +1006,7 @@ export default function SubmissionPage() {
                   style={{
                     fontSize: '11.5px',
                     fontWeight: 600,
-                    color: 'var(--fc-brand)',
+                    color: 'var(--fc-brand-text)',
                     background: 'rgba(168, 47, 47, 0.1)',
                     border: '1px solid rgba(168, 47, 47, 0.25)',
                     padding: '3px 8px',
@@ -1269,7 +1272,7 @@ export default function SubmissionPage() {
                             </div>
                           </div>
                           <div style={{ fontSize: '11px', color: 'var(--fc-text-muted)', marginTop: '2px' }}>
-                            Dir. {highlightMatch(film.director || 'Filmmaker', search)} · {highlightMatch(film.country || 'India', search)} · {film.runtime ? `${film.runtime}m` : '15m'}
+                            Dir. {highlightMatch(film.director || '—', search)} · {highlightMatch(film.country || '—', search)} · {film.runtime ? `${film.runtime}m` : '15m'}
                           </div>
                           {isRejected && film.rejection_reason && (
                             <div style={{ fontSize: '11px', color: 'var(--fc-rejected-reason, #fca5a5)', marginTop: '3px', fontWeight: 500 }}>
@@ -1284,11 +1287,12 @@ export default function SubmissionPage() {
                             <select
                               className="fc-select"
                               style={{ padding: '2px 6px', fontSize: '11px' }}
-                              value={film.category || 'Short Film'}
+                              value={film.category || ''}
                               onChange={(e) => handleInlineCategoryChange(film.id, e.target.value)}
                               onBlur={() => setInlineCategoryEditingId(null)}
                               autoFocus
                             >
+                              {!film.category && <option value="" disabled>Choose a category</option>}
                               {categoriesList.map(cat => (
                                 <option key={cat} value={cat}>{cat}</option>
                               ))}
@@ -1302,7 +1306,7 @@ export default function SubmissionPage() {
                                 if (!isRejected && !isJuryUser) setInlineCategoryEditingId(film.id);
                               }}
                             >
-                              {film.category || 'Short Film'}
+                              {film.category || '—'}
                               {!isRejected && !isJuryUser && (
                                 <EditIcon size={11} style={{ opacity: 0.6, marginLeft: '4px' }} />
                               )}
@@ -1318,7 +1322,7 @@ export default function SubmissionPage() {
                                 <CancelIcon size={12} /> Rejected
                               </span>
                               {film.current_stage_name && (
-                                <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '3px', fontWeight: 500 }}>
+                                <div style={{ fontSize: '10.5px', color: 'var(--fc-text-muted)', marginTop: '3px', fontWeight: 500 }}>
                                   at {film.current_stage_name}
                                 </div>
                               )}
@@ -1329,7 +1333,7 @@ export default function SubmissionPage() {
                                 {stageName}
                               </span>
                               {film.auto_promoted === 1 && (
-                                <span style={{ fontSize: '10px', color: '#16a34a', marginLeft: '6px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '2px' }} title="Auto-advanced based on qualifying score">
+                                <span style={{ fontSize: '10px', color: 'var(--fc-success-text)', marginLeft: '6px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '2px' }} title="Auto-advanced based on qualifying score">
                                   <FlashOnIcon size={11} /> Auto
                                 </span>
                               )}
@@ -1344,7 +1348,7 @@ export default function SubmissionPage() {
                             <td>
                               {isCompletedByMe && myScoreValue ? (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <span style={{ color: '#eab308', fontSize: '12px' }}>★</span>
+                                  <StarIcon size={12} style={{ color: '#eab308' }} />
                                   <strong style={{ fontSize: '13px', color: 'var(--fc-text-main)' }}>
                                     {parseFloat(myScoreValue).toFixed(1)}
                                   </strong>
@@ -1421,7 +1425,7 @@ export default function SubmissionPage() {
                                             background: isExpanded ? 'var(--fc-surface-hover)' : 'transparent',
                                             border: '1px solid var(--fc-border)',
                                             cursor: 'pointer',
-                                            color: 'var(--fc-brand)',
+                                            color: 'var(--fc-brand-text)',
                                             fontWeight: 600,
                                             display: 'inline-flex',
                                             alignItems: 'center',
@@ -1432,7 +1436,7 @@ export default function SubmissionPage() {
                                           <span>{isExpanded ? 'Hide Jurors' : `Juror Breakdown (${completedReviewsCount}/${totalJurorsCount})`}</span>
                                         </button>
                                       ) : (
-                                        <span style={{ fontSize: '11px', color: '#b91c1c', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                        <span style={{ fontSize: '11px', color: 'var(--fc-danger-text)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                           <CancelIcon size={12} /> Evaluation Closed
                                         </span>
                                       )}
@@ -1443,8 +1447,8 @@ export default function SubmissionPage() {
                                 if (isNoJuryStage) {
                                   return (
                                     <div>
-                                      <div style={{ fontSize: '12px', color: 'var(--fc-text-muted, #64748b)', fontStyle: 'italic', marginBottom: '4px' }}>
-                                        No jury required
+                                      <div style={{ fontSize: '12px', color: 'var(--fc-text-muted)', fontStyle: 'italic', marginBottom: totalJurorsCount > 0 ? '4px' : 0 }}>
+                                        No jury · admin decides
                                       </div>
                                       {totalJurorsCount > 0 ? (
                                         <button
@@ -1458,7 +1462,7 @@ export default function SubmissionPage() {
                                             background: isExpanded ? 'var(--fc-surface-hover)' : 'transparent',
                                             border: '1px solid var(--fc-border)',
                                             cursor: 'pointer',
-                                            color: 'var(--fc-brand)',
+                                            color: 'var(--fc-brand-text)',
                                             fontWeight: 600,
                                             display: 'inline-flex',
                                             alignItems: 'center',
@@ -1468,22 +1472,7 @@ export default function SubmissionPage() {
                                           <PlayArrowIcon size={12} style={{ transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease' }} />
                                           <span>{isExpanded ? 'Hide Jurors' : `Juror Breakdown (${completedReviewsCount}/${totalJurorsCount})`}</span>
                                         </button>
-                                      ) : (
-                                        <span style={{
-                                          fontSize: '11px',
-                                          color: 'var(--fc-text-muted, #64748b)',
-                                          fontWeight: 600,
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '4px',
-                                          background: 'var(--fc-surface-subtle, #f1f5f9)',
-                                          padding: '2px 8px',
-                                          borderRadius: '4px',
-                                          border: '1px solid var(--fc-border, #e2e8f0)'
-                                        }}>
-                                          <LockIcon size={11} style={{ opacity: 0.7 }} /> Admin-Only Stage
-                                        </span>
-                                      )}
+                                      ) : null}
                                     </div>
                                   );
                                 }
@@ -1505,7 +1494,7 @@ export default function SubmissionPage() {
                                           background: isExpanded ? 'var(--fc-surface-hover)' : 'transparent',
                                           border: '1px solid var(--fc-border)',
                                           cursor: 'pointer',
-                                          color: 'var(--fc-brand)',
+                                          color: 'var(--fc-brand-text)',
                                           fontWeight: 600,
                                           display: 'inline-flex',
                                           alignItems: 'center',
@@ -1553,17 +1542,8 @@ export default function SubmissionPage() {
                                 const flagColor = film.flag_color || resolvedFlag?.color || '#3b82f6';
 
                                 return flagLabel ? (
-                                  <span
-                                    className="fc-flag-indicator"
-                                    style={{
-                                      backgroundColor: `${flagColor}18`,
-                                      color: flagColor,
-                                      borderColor: `${flagColor}40`,
-                                      fontSize: '11px',
-                                      padding: '2px 8px'
-                                    }}
-                                  >
-                                    {flagLabel}
+                                  <span className="fc-flag-mark" tabIndex={0} role="img" aria-label={`Flag: ${flagLabel}`} data-tip={flagLabel}>
+                                    <FlagIcon size={18} style={{ color: flagColor }} />
                                   </span>
                                 ) : (
                                   <span style={{ color: 'var(--fc-text-light)' }}>—</span>
@@ -1650,7 +1630,7 @@ export default function SubmissionPage() {
                                           borderRadius: '50%',
                                           overflow: 'hidden',
                                           flexShrink: 0,
-                                          background: 'var(--fc-surface-sunken, #e2e8f0)',
+                                          background: 'var(--fc-surface-hover, #e2e8f0)',
                                           display: 'flex',
                                           alignItems: 'center',
                                           justifyContent: 'center',
@@ -1696,7 +1676,7 @@ export default function SubmissionPage() {
                                       {juror.score}
                                     </span>
                                     <span style={{ fontSize: '11px', color: 'var(--fc-text-muted)' }}>
-                                      · {juror.role || 'Screening Jury'}
+                                      · {juror.role || 'Jury'}
                                     </span>
                                   </div>
 
@@ -1808,14 +1788,14 @@ export default function SubmissionPage() {
                           {highlightMatch(film.title, search)}
                         </div>
                         <div className="fc-mfc-director">
-                          Dir. {highlightMatch(film.director || 'Filmmaker', search)} · {highlightMatch(film.country || 'India', search)} · {film.runtime ? `${film.runtime}m` : '15m'}
+                          Dir. {highlightMatch(film.director || '—', search)} · {highlightMatch(film.country || '—', search)} · {film.runtime ? `${film.runtime}m` : '15m'}
                         </div>
                       </div>
                     </div>
 
                     {/* Category Pill */}
                     <span className="fc-category-pill fc-mfc-category">
-                      {film.category || 'Short Film'}
+                      {film.category || '—'}
                     </span>
                   </div>
 
@@ -1846,7 +1826,7 @@ export default function SubmissionPage() {
                       {isJuryUser ? (
                         isCompletedByMe && myScoreValue ? (
                           <span className="fc-mfc-score-value">
-                            ★ {parseFloat(myScoreValue).toFixed(1)} <small>/ 5</small>
+                            <StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /> {parseFloat(myScoreValue).toFixed(1)} <small>/ 5</small>
                           </span>
                         ) : (
                           <span className="fc-mfc-unrated">Not Rated</span>
@@ -1854,7 +1834,7 @@ export default function SubmissionPage() {
                       ) : (
                         film.rating ? (
                           <span className="fc-mfc-score-value">
-                            ★ {parseFloat(film.rating).toFixed(1)} <small>/ 5</small>
+                            <StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /> {parseFloat(film.rating).toFixed(1)} <small>/ 5</small>
                           </span>
                         ) : (
                           <span className="fc-mfc-unrated">Unrated</span>
@@ -1865,17 +1845,8 @@ export default function SubmissionPage() {
                     {flagLabel && (
                       <div className="fc-mfc-meta-item">
                         <span className="fc-mfc-meta-label">Flag</span>
-                        <span
-                          className="fc-flag-indicator"
-                          style={{
-                            backgroundColor: `${flagColor}18`,
-                            color: flagColor,
-                            borderColor: `${flagColor}40`,
-                            fontSize: '11px',
-                            padding: '2px 8px'
-                          }}
-                        >
-                          {flagLabel}
+                        <span className="fc-flag-mark" tabIndex={0} role="img" aria-label={`Flag: ${flagLabel}`} data-tip={flagLabel}>
+                          <FlagIcon size={18} style={{ color: flagColor }} />
                         </span>
                       </div>
                     )}
@@ -1908,14 +1879,12 @@ export default function SubmissionPage() {
                               <span>{isExpanded ? 'Hide Jurors' : `Juror Breakdown (${completedReviewsCount}/${totalJurorsCount})`}</span>
                             </button>
                           ) : (
-                            <span style={{ fontSize: '11px', color: '#b91c1c', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: '11px', color: 'var(--fc-danger-text)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                               <CancelIcon size={12} /> Evaluation Closed
                             </span>
                           )
                         ) : isNoJuryStage ? (
-                          <span className="fc-mfc-admin-only">
-                            <LockIcon size={11} style={{ opacity: 0.7 }} /> Admin-Only Stage
-                          </span>
+                          <span className="fc-mfc-admin-only">No jury · admin decides</span>
                         ) : totalJurorsCount > 0 ? (
                           <button
                             type="button"
@@ -1947,7 +1916,7 @@ export default function SubmissionPage() {
                   {!isJuryUser && isExpanded && scoresList.length > 0 && (
                     <div className="fc-mfc-juror-matrix" onClick={e => e.stopPropagation()}>
                       <div className="fc-mfc-juror-matrix-title">
-                        Juror Evaluations ({completedReviewsCount}/${totalJurorsCount})
+                        Juror evaluations ({completedReviewsCount}/{totalJurorsCount})
                       </div>
                       <div className="fc-mfc-juror-cards">
                         {scoresList.map((juror, jIdx) => (
@@ -1962,7 +1931,7 @@ export default function SubmissionPage() {
                               </div>
                             </div>
                             <span className={`fc-eval-status-badge ${juror.status === 'Done' ? 'completed' : 'pending'}`}>
-                              {juror.status === 'Done' ? `★ ${juror.rating || 'Done'}` : 'Pending'}
+                              {juror.status === 'Done' ? (juror.rating ? <><StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /> {juror.rating}</> : 'Done') : 'Pending'}
                             </span>
                           </div>
                         ))}
@@ -2120,6 +2089,7 @@ export default function SubmissionPage() {
           film={selectedFilm}
           flags={flags}
           stages={pipelineStepper}
+          categories={categoriesList}
           onClose={handleCloseDetails}
           onReject={(filmToReject) => setRejectingFilm(filmToReject)}
           onAdvance={(filmToAdvance) => setAdvancingFilm(filmToAdvance)}
@@ -2186,7 +2156,7 @@ export default function SubmissionPage() {
         onClose={() => setFilterDrawerOpen(false)}
         categories={categoriesList}
         flags={flags}
-        countries={availableCountries.length > 0 ? availableCountries : ['India', 'Nepal', 'Albania', 'Argentina']}
+        countries={availableCountries}
         filters={{
           category: selectedCategory,
           flag_id: selectedFlag,

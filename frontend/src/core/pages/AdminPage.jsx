@@ -9,6 +9,7 @@ import api from '../services/api';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 
 import { CloseIcon, CrownIcon, FlagIcon, EditIcon, GavelIcon, PeopleIcon, GroupIcon } from '../components/common/Icons';
+import { notify } from '../components/common/AppDialogs';
 export default function AdminPage() {
   const [viewMode, setViewMode] = useState('hierarchy'); // 'hierarchy' | 'matrix'
   const [activeTab, setActiveTab] = useState('roles');
@@ -46,7 +47,7 @@ export default function AdminPage() {
       const configs = {};
       for (const fest of festRes.data) {
         const configRes = await api.get(`/events/${fest.id}/config`, {
-          headers: { 'X-Festival-Id': fest.id },
+          headers: { 'X-Event-Id': fest.id },
         });
         configs[fest.id] = configRes.data.modules || configRes.data.features || [];
       }
@@ -66,7 +67,7 @@ export default function AdminPage() {
     try {
       await api.put(`/events/${festivalId}/features/${featureId}/toggle`, {
         isEnabled: !currentState,
-      }, { headers: { 'X-Festival-Id': festivalId } });
+      }, { headers: { 'X-Event-Id': festivalId } });
       await loadAll();
       await refreshConfig();
     } catch {
@@ -80,7 +81,7 @@ export default function AdminPage() {
       await loadAll();
     } catch (err) {
       const msg = err.response?.data?.error || 'Failed to assign group.';
-      alert(msg);
+      notify(msg);
       console.error('Failed to assign group:', msg);
     }
   };
@@ -396,7 +397,7 @@ export default function AdminPage() {
                             <button
                               type="button"
                               className="btn btn-sm btn-outline"
-                              style={{ fontSize: '0.75rem', padding: '3px 10px', border: '1px solid var(--fc-border-strong, #bfb8ae)', color: 'var(--fc-brand, #a82f2f)', background: 'var(--fc-surface-card)', borderRadius: '6px' }}
+                              style={{ fontSize: '0.75rem', padding: '3px 10px', border: '1px solid var(--fc-border-strong, #bfb8ae)', color: 'var(--fc-brand-text)', background: 'var(--fc-surface-card)', borderRadius: '6px' }}
                               onClick={() => setEditingPerms(prev => ({ ...prev, [role.id]: true }))}
                             >
                               + Add / Edit Permissions

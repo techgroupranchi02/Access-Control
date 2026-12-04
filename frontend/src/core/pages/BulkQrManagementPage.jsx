@@ -271,7 +271,7 @@ export default function BulkQrManagementPage() {
           Audience
         </Link>
         <span>/</span>
-        <span style={{ color: 'var(--fc-brand, var(--fc-brand-text))', fontWeight: 700 }}>
+        <span style={{ color: 'var(--fc-brand-text)', fontWeight: 700 }}>
           Bulk Physical QR Stock
         </span>
       </nav>
@@ -290,9 +290,6 @@ export default function BulkQrManagementPage() {
             <ConfirmationNumberIcon size={26} style={{ color: 'var(--fc-info-text)' }} />
             <span>Bulk Physical QR Generator & Pre-Print Pool</span>
           </h1>
-          <p style={{ color: 'var(--fc-text-muted)', marginTop: '4px', fontSize: '0.9rem', margin: '4px 0 0 0' }}>
-            Pre-generate, track, export, and print physical badges with guaranteed unique 6-digit codes ready for registration desk pairing.
-          </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>

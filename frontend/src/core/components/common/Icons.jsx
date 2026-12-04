@@ -12,6 +12,15 @@ export function DashboardIcon({ size = 18, className = '', style = {} }) {
   );
 }
 
+/** Bar chart (Analytics). */
+export function InsightsIcon({ size = 18, className = '', style = {} }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={`fc-icon ${className}`} style={{ flexShrink: 0, ...style }}>
+      <path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z" />
+    </svg>
+  );
+}
+
 export function MovieIcon({ size = 18, className = '', style = {} }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={`fc-icon ${className}`} style={{ flexShrink: 0, ...style }}>

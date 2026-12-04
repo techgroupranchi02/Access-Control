@@ -2,8 +2,8 @@
  * Festival id mapping for the shared saas_* tables.
  *
  * FestiPlus works per event (`events.event_id`, the X-Event-Id header). The shared Freecomers
- * tables (saas_qr, saas_attendees, saas_checkins …) also have a `festival_id` column, which
- * Laravel and festease_backend fill with **film_festivals.film_festival_id**: a different id.
+ * tables (saas_qr, saas_attendees …) also have a `festival_id` column, which Laravel (and the
+ * retired festease_backend) fill with **film_festivals.film_festival_id**: a different id.
  * Example: KASHISH x BENGALURU 2026 is event 40 but film festival 29.
  *
  * Rules:

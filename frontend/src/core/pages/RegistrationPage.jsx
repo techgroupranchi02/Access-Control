@@ -16,18 +16,16 @@ import {
   MovieIcon,
   ConfirmationNumberIcon,
   PrintIcon,
-  HelpIcon,
   PlaceIcon,
   CheckCircleIcon,
-  InfoIcon,
   CloseIcon,
   AddIcon,
   SearchIcon,
-  CalendarTodayIcon,
   QrCodeScannerIcon,
   EditIcon,
   FilterListIcon,
-  FileDownloadIcon
+  FileDownloadIcon,
+  ArrowForwardIcon
 } from '../components/common/Icons';
 import AttendeeFilterDrawer from '../components/registration/AttendeeFilterDrawer';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
@@ -37,6 +35,7 @@ import Pagination from '../components/common/Pagination';
 import PrintPassesDialog from '../components/print/PrintPassesDialog';
 import usePassTemplates from '../hooks/usePassTemplates';
 import { passDataFromAttendee } from '../utils/passRenderer';
+import { notify, confirmAction } from '../components/common/AppDialogs';
 // ── CSV export helpers ─────────────────────────────────────────────────────
 // Neutralise spreadsheet formulas in user-entered text (=, @, or +/- followed by a non-number)
 function csvCell(value) {
@@ -93,40 +92,6 @@ function IconAction({ icon, label, onClick, tone }) {
   );
 }
 
-const DEFAULT_FAQS = [
-  {
-    question: 'Welcome to the KASHISH x BENGALURU 2026 film festival',
-    answer: '<p>Celebrate diversity and storytelling with a vibrant community of filmmakers, artists, and allies.</p><p>Get ready to experience <strong>44 spellbinding LGBTQ+ films</strong> from <strong>15 countries</strong>, join engaging panel discussions, participate in interactive Q&amp;A sessions with filmmakers, and enjoy captivating performances at the Opening Ceremony.</p><p>KASHISH Pride Film Festival, South Asia’s biggest LGBTQ+ film festival, comes to Bengaluru for the first time for a 3-day festival from <strong>November 20th to November 22nd, 2026</strong> at the <strong>National Gallery of Modern Art (NGMA)</strong>, Bengaluru.</p>'
-  },
-  {
-    question: 'Important Pass Policy',
-    answer: '<p><strong>Only ONE Festival Pass can be booked per person.</strong></p><p>To book multiple passes, please repeat the process for each individual attendee with their respective identification details.</p>'
-  },
-  {
-    question: 'Who Can Attend (Eligibility & Verification)',
-    answer: '<ul><li><strong>18+ Only:</strong> Only individuals 18 years and above (as of November 19, 2026) are permitted to attend the festival.</li><li><strong>Mandatory Registration:</strong> Registration is compulsory to access any film screenings, ceremonies, or panel discussions.</li><li><strong>Badge Access:</strong> Admission into all NGMA festival halls is reserved exclusively for pre-registered delegates holding a verified Festival Pass.</li><li><strong>Photo ID:</strong> Please carry a valid photo ID / age proof document for physical verification at the registration counter.</li></ul>'
-  },
-  {
-    question: 'How to Get Your Festival Pass: Online & Spot Registration',
-    answer: '<p><strong>1. ONLINE REGISTRATION</strong><br/>Register conveniently online via <strong>Freecomers</strong> on this page before arriving at the venue.<br/>Please present your digital pass or Serial Number along with a valid age proof document at the counter when collecting your physical pass badge.</p><p><strong>2. SPOT REGISTRATION</strong><br/>For individuals unable to register online beforehand, on-site manual spot registration will be available at the NGMA venue desk:<br/>• NGMA Registration Desk: November 20 – 22 | 10:15 AM – 5:30 PM</p>'
-  },
-  {
-    question: 'Collecting Your Festival Pass (Badge Pickup & Timing)',
-    answer: '<p>Physical Festival Passes can be picked up exclusively from the registration desk at <strong>NGMA</strong> during the following operational hours:</p><p><strong>Badge Collection Hours:</strong> November 20 – 22 | 10:15 AM – 6:00 PM</p><p><em>* Please carry a valid age proof document to present at the counter.</em></p>'
-  },
-  {
-    question: 'Festival Venue Details: NGMA Bengaluru',
-    answer: '<p><strong>National Gallery of Modern Art (NGMA)</strong><br/>49, Manikyavelu Mansion, Palace Road, Vasanth Nagar, Bengaluru, Karnataka 560052</p><p>NGMA is an accessible, premier cultural campus equipped with state-of-the-art auditorium facilities, garden courtyards, and exhibition galleries.</p>'
-  },
-  {
-    question: 'Audience Choice Voting & Check-in',
-    answer: '<p>All accredited delegates are eligible to vote for the coveted <strong>KASHISH Audience Choice Award</strong>.<br/>To ensure verified voting, passholders check in via QR scanning at hall entrances prior to screening sessions.</p>'
-  },
-  {
-    question: 'Queries & Support',
-    answer: '<p>For any ticketing assistance, pass queries, or accreditation support, write to us at <a href="mailto:support@freecomers.com" style="color: var(--fc-brand-text); text-decoration: underline;">support@freecomers.com</a> or approach the On-Site Helpdesk at NGMA Bengaluru.</p>'
-  }
-];
 
 export default function RegistrationPage() {
   const { currentFestival } = useFestivalConfig();
@@ -213,10 +178,10 @@ export default function RegistrationPage() {
     pass_type: 'Full-Festival Pass',
     pass_days: [],
     delegate_category: '',
-    community_identity: 'A Proud LGBTQ+ person',
+    community_identity: '',
     attended_mumbai: 'No',
     signature_name: '',
-    place: 'Bengaluru',
+    place: '',
     registration_date: new Date().toLocaleDateString('en-GB'),
     receive_updates: false,
     appear_in_attendee_list: false,
@@ -241,10 +206,6 @@ export default function RegistrationPage() {
       })
     });
   };
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [showFaqModal, setShowFaqModal] = useState(false);
-  const [csvText, setCsvText] = useState('');
-  const [importing, setImporting] = useState(false);
   const [issuingId, setIssuingId] = useState(null);
 
   // Bulk QR Stock counter
@@ -273,16 +234,16 @@ export default function RegistrationPage() {
         setBadgeModal(prev => ({ ...prev, ...updated, qr_token: res.data.qr_token, badge_serial: res.data.badge_serial, status: 'badge_issued' }));
       }
 
-      alert(`Success! Gate QR Badge issued for ${attendeeLabel(attendee)} (${res.data.serial_no || '#' + attendee.attendee_id}).`);
+      notify(`Success! Gate QR Badge issued for ${attendeeLabel(attendee)} (${res.data.serial_no || '#' + attendee.attendee_id}).`);
     } catch (err) {
-      alert('Failed to issue QR badge: ' + (err.response?.data?.error || err.message));
+      notify('Failed to issue QR badge: ' + (err.response?.data?.error || err.message));
     } finally {
       setIssuingId(null);
     }
   };
 
   const handleRevokeQrBadge = async (attendee) => {
-    if (!window.confirm(`Revoke the badge of ${attendeeLabel(attendee)}? It will be marked lost: it stops working at the gate and for voting, and can never be used again. You can then assign a new badge.`)) return;
+    if (!await confirmAction(`Revoke the badge of ${attendeeLabel(attendee)}? It will be marked lost: it stops working at the gate and for voting, and can never be used again. You can then assign a new badge.`)) return;
     try {
       setIssuingId(attendee.attendee_id);
       const res = await api.post(`/registration/attendees/${attendee.attendee_id}/revoke-qr`);
@@ -299,9 +260,9 @@ export default function RegistrationPage() {
       if (badgeModal && badgeModal.attendee_id === attendee.attendee_id) {
         setBadgeModal(prev => patch(prev));
       }
-      alert(res.data?.message || 'Badge revoked and marked lost.');
+      notify(res.data?.message || 'Badge revoked and marked lost.');
     } catch (err) {
-      alert('Failed to revoke QR badge: ' + (err.response?.data?.error || err.message));
+      notify('Failed to revoke QR badge: ' + (err.response?.data?.error || err.message));
     } finally {
       setIssuingId(null);
     }
@@ -400,10 +361,10 @@ const resetIntakeForm = () => {
     pass_type: passField?.options?.[0] || 'Full-Festival Pass',
     pass_days: [],
     delegate_category: categories[0]?.code || '',
-    community_identity: 'A Proud LGBTQ+ person',
+    community_identity: '',
     attended_mumbai: 'No',
     signature_name: '',
-    place: 'Bengaluru',
+    place: '',
     registration_date: new Date().toLocaleDateString('en-GB'),
     receive_updates: false,
     appear_in_attendee_list: false,
@@ -415,7 +376,7 @@ const resetIntakeForm = () => {
 const handleIntakeSubmit = async (e) => {
   if (e && e.preventDefault) e.preventDefault();
   if (!intakeForm.name.trim()) {
-    alert('Attendee full name is required.');
+    notify('Attendee full name is required.');
     return;
   }
 
@@ -435,7 +396,7 @@ const handleIntakeSubmit = async (e) => {
       community_identity: intakeForm.community_identity,
       attended_mumbai: intakeForm.attended_mumbai,
       signature_name: intakeForm.signature_name || intakeForm.name,
-      place: intakeForm.place || 'Bengaluru',
+      place: intakeForm.place || '',
       registration_date: intakeForm.registration_date,
       receive_updates: intakeForm.receive_updates,
       appear_in_attendee_list: intakeForm.appear_in_attendee_list,
@@ -444,54 +405,16 @@ const handleIntakeSubmit = async (e) => {
     };
 
     const res = await api.post('/registration/attendees', payload);
-    alert('Attendee registered successfully! Delegate Pass generated.');
+    notify('Attendee registered successfully! Delegate Pass generated.');
     setShowAddModal(false);
     setBadgeModal(res.data.attendee);
     resetIntakeForm();
     setCurrentPage(1);
     fetchData();
   } catch (err) {
-    alert(err.response?.data?.error || 'Failed to register attendee.');
+    notify(err.response?.data?.error || 'Failed to register attendee.');
   } finally {
     setSubmitting(false);
-  }
-};
-
-const handleCsvImport = async (e) => {
-  e.preventDefault();
-  if (!csvText.trim()) return;
-
-  try {
-    setImporting(true);
-    const lines = csvText.trim().split('\n');
-    const delegates = [];
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      if (i === 0 && line.toLowerCase().includes('name')) continue;
-
-      const parts = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
-      if (parts.length >= 1) {
-        delegates.push({
-          name: parts[0],
-          email: parts[1] || null,
-          phone: parts[2] || null,
-          category: parts[3] || 'delegate'
-        });
-      }
-    }
-
-    const res = await api.post('/registration/bulk-import', { delegates });
-    alert(res.data.message || 'Import successful!');
-    setShowImportModal(false);
-    setCsvText('');
-    setCurrentPage(1);
-    fetchData();
-  } catch (err) {
-    alert(err.response?.data?.error || 'Failed to import CSV.');
-  } finally {
-    setImporting(false);
   }
 };
 
@@ -710,9 +633,6 @@ return (
         <h1 className="fc-page-title" style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)', letterSpacing: '-0.02em' }}>
           Registration & Passes
         </h1>
-        <p className="fc-page-subtitle" style={{ color: 'var(--fc-text-muted)', marginTop: '4px', fontSize: '0.9rem' }}>
-          Two-step delegate lifecycle: Online pre-registration &rarr; Venue registration ID verification &rarr; Physical QR badge issuance
-        </p>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -1453,33 +1373,6 @@ return (
             )}
           </div>
 
-      {/* ── MODAL: FESTIVAL FAQS DIALOG ─────────────────────────────────────── */}
-        {showFaqModal && (
-          <div
-            style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }}
-            onClick={(e) => { if (e.target === e.currentTarget) setShowFaqModal(false); }}
-          >
-            <div style={{ background: 'var(--fc-surface-card)', color: 'var(--fc-text-main)', borderRadius: '16px', width: '100%', maxWidth: '800px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid var(--fc-border)' }}>
-              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--fc-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>Festival Pass FAQs</h3>
-                <button onClick={() => setShowFaqModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: 'var(--fc-text-muted)' }}><CloseIcon size={16} /></button>
-              </div>
-              <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                {(formSchema?.policy_info?.faqs || DEFAULT_FAQS).map((faq, idx) => (
-                  <div key={idx} style={{ background: 'var(--fc-surface)', border: '1px solid var(--fc-border)', borderRadius: '8px', padding: '12px 14px' }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--fc-brand-text)', marginBottom: '4px' }}>
-                      Q: {faq.question}
-                    </div>
-                    <div
-                      dangerouslySetInnerHTML={{ __html: faq.answer }}
-                      style={{ fontSize: '0.82rem', color: 'var(--fc-text-secondary)', lineHeight: 1.5 }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* ── MODAL: BADGE PASS PREVIEW ───────────────────────────────────────── */}
         {badgeModal && (() => {
@@ -1651,7 +1544,7 @@ return (
                           Date of Birth / Verification
                         </div>
                         <div style={{ color: 'var(--fc-text-main)' }}>
-                          {customData.dob} (18+ Verified)
+                          {customData.dob}
                         </div>
                       </div>
                     )}
@@ -1682,7 +1575,7 @@ return (
                   {/* QR Code Section: Live QR if Issued, or Registration Issue Action if Pending */}
                   {badgeModal.qr_token ? (
                     <div style={{ margin: '0 14px 14px 14px', padding: '14px', background: 'var(--fc-surface-card)', border: '1px solid var(--fc-border)', borderRadius: '10px', textAlign: 'center' }}>
-                      <div style={{ display: 'inline-block', background: '#ffffff', padding: '10px', borderRadius: '10px', border: '1px solid var(--fc-border)', boxShadow: 'var(--shadow-sm)', marginBottom: '8px' }}>
+                      <div style={{ display: 'inline-block', background: 'var(--fc-surface-card)', padding: '10px', borderRadius: '10px', border: '1px solid var(--fc-border)', boxShadow: 'var(--shadow-sm)', marginBottom: '8px' }}>
                         <QrCode value={badgeModal.qr_token} size={140} />
                       </div>
                       <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--fc-success-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
@@ -1703,7 +1596,7 @@ return (
                         </span>
                       </div>
                       <div style={{ fontSize: '0.76rem', color: 'var(--fc-text-secondary)', lineHeight: 1.45, marginBottom: '12px' }}>
-                        Verify attendee photo ID (18+) at the registration desk, then proceed to pair a pre-printed physical badge or issue a digital pass.
+                        Check the attendee's ID at the registration desk, then pair a pre-printed badge or issue a digital pass.
                       </div>
                       {Number(badgeModal.lost_badge_count) > 0 && (
                         <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--fc-danger-text)', marginBottom: '12px' }}>
@@ -1739,7 +1632,7 @@ return (
                         onMouseLeave={(e) => e.currentTarget.style.background = 'var(--fc-brand)'}
                       >
                         <QrCodeScannerIcon size={16} />
-                        <span>Proceed to Assign QR Badge →</span>
+                        <span>Proceed to Assign QR Badge</span> <ArrowForwardIcon size={14} />
                       </button>
                     </div>
                   )}
@@ -1906,45 +1799,6 @@ return (
           </div>
         )}
 
-        {/* ── MODAL: CSV BULK IMPORTER ────────────────────────────────────────── */}
-        {showImportModal && (
-          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999 }}>
-            <div style={{ background: 'var(--fc-surface-card)', color: 'var(--fc-text-main)', border: '1px solid var(--fc-border)', borderRadius: '16px', maxWidth: '540px', width: '90%', padding: '24px', boxShadow: 'var(--shadow-xl)' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.25rem', fontWeight: 700, color: 'var(--fc-text-main)' }}>Import CSV / Data</h3>
-              <p style={{ margin: '0 0 16px 0', fontSize: '0.85rem', color: 'var(--fc-text-muted)' }}>
-                Paste comma-separated delegate rows in the format: <code>Name, Email, Mobile, Category</code>
-              </p>
-
-              <form onSubmit={handleCsvImport}>
-                <textarea
-                  rows="8"
-                  required
-                  placeholder="Rohan Verma, rohan@example.com, +91 9876543210, delegate&#10;Priya Sharma, priya@example.com, +91 9123456780, vip"
-                  value={csvText}
-                  onChange={(e) => setCsvText(e.target.value)}
-                  style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontFamily: 'monospace', fontSize: '0.85rem', marginBottom: '16px' }}
-                ></textarea>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowImportModal(false)}
-                    style={{ padding: '8px 16px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', borderRadius: '6px', cursor: 'pointer' }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={importing}
-                    style={{ padding: '8px 20px', background: 'var(--fc-brand)', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    {importing ? 'Importing...' : 'Start Ingestion'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
 
         {/* ── Advanced Delegate Filter Drawer ─────────────────────────── */}
         <AttendeeFilterDrawer

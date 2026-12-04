@@ -27,12 +27,12 @@ import {
   CheckCircleIcon, 
   SearchIcon, 
   PrintIcon,
-  PlaceIcon,
   MovieIcon,
   CloseIcon,
-  FlashOnIcon
+  FlashOnIcon,
+  ArrowForwardIcon
 } from '../components/common/Icons';
-import { attendeeLabel as fullLabel, maskPhone } from '../utils/attendeeDisplay';
+import { attendeeLabel as fullLabel, maskPhone, delegateLabelOf } from '../utils/attendeeDisplay';
 
 // Mobile numbers show only the first 3 and last 4 digits on this desk screen
 const attendeeLabel = (a) => fullLabel(a, undefined, { maskPhone: true });
@@ -232,8 +232,7 @@ export default function AttendeeAssignQrPage() {
 
     if (serverMatches || !attendeeSearch.trim()) return true;
     const q = attendeeSearch.toLowerCase();
-    const cd = typeof a.custom_data === 'string' ? (() => { try { return JSON.parse(a.custom_data); } catch { return {}; } })() : (a.custom_data || {});
-    const serial = (a.serial_no || cd.serial_no || ('KB26-' + a.attendee_id)).toLowerCase();
+    const serial = delegateLabelOf(a).toLowerCase();
     return (
       (a.name || '').toLowerCase().includes(q) ||
       (a.phone || '').toLowerCase().includes(q) ||
@@ -242,7 +241,7 @@ export default function AttendeeAssignQrPage() {
     );
   });
 
-  const serialNo = selectedAttendee?.serial_no || (selectedAttendee ? ('KB26-' + String(selectedAttendee.attendee_id).padStart(4, '0')) : null);
+  const serialNo = selectedAttendee ? delegateLabelOf(selectedAttendee) : null;
 
   return (
     <div className="fc-registration-create-page animate-fade-in" style={{ paddingBottom: '80px', maxWidth: '1100px', margin: '0 auto' }}>
@@ -314,7 +313,7 @@ export default function AttendeeAssignQrPage() {
               background: 'var(--fc-surface-subtle)', border: '1px solid var(--fc-border)', borderRadius: '12px'
             }}>
               {/* QR always on white so scanners can read it in both themes */}
-              <div style={{ background: '#ffffff', padding: '8px', borderRadius: '10px', border: '1px solid var(--fc-border)', flexShrink: 0 }}>
+              <div style={{ background: 'var(--fc-surface-card)', padding: '8px', borderRadius: '10px', border: '1px solid var(--fc-border)', flexShrink: 0 }}>
                 <QrCode value={successResult.code} size={112} />
               </div>
 
@@ -577,30 +576,11 @@ export default function AttendeeAssignQrPage() {
                   }}
                 >
                   <FlashOnIcon size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '4px' }} />
-                  <span>Issue Instant Digital QR Pass &rarr;</span>
+                  <span>Issue Instant Digital QR Pass</span> <ArrowForwardIcon size={14} />
                 </button>
               </div>
             </div>
 
-            {/* Registration Desk Operational Info */}
-            <div className="fc-aq-protocol" style={{
-              background: 'rgba(168, 47, 47, 0.04)',
-              border: '1px dashed rgba(168, 47, 47, 0.28)',
-              borderRadius: '12px',
-              padding: '16px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                <PlaceIcon size={15} style={{ color: 'var(--fc-brand, var(--fc-brand-text))' }} />
-                <span style={{ fontWeight: 800, fontSize: '0.78rem', letterSpacing: '0.03em', textTransform: 'uppercase', color: 'var(--fc-brand, var(--fc-brand-text))' }}>
-                  REGISTRATION INTAKE PROTOCOL
-                </span>
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--fc-text-secondary)', lineHeight: 1.5 }}>
-                1. Verify photo ID &amp; age proof (18+) document at NGMA desk.<br />
-                2. Take a pre-printed physical badge card or sticker.<br />
-                3. Scan the badge QR code or type its 6-digit code above to pair.
-              </div>
-            </div>
           </div>
 
           {/* Right Column: Delegate Selection & Target Details */}
@@ -614,7 +594,7 @@ export default function AttendeeAssignQrPage() {
               boxShadow: 'var(--shadow-sm)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <span style={{ fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--fc-brand, var(--fc-brand-text))' }}>
+                <span style={{ fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--fc-brand-text)' }}>
                   TARGET DELEGATE
                 </span>
                 {selectedAttendee && (
@@ -639,7 +619,7 @@ export default function AttendeeAssignQrPage() {
                       {attendeeLabel(selectedAttendee)}
                     </div>
                     <div style={{ fontSize: '0.84rem', color: 'var(--fc-text-secondary)', marginTop: '2px' }}>
-                      Badge Serial: <strong style={{ fontFamily: 'monospace' }}>{serialNo}</strong> &bull; {maskPhone(selectedAttendee.phone) || selectedAttendee.email || 'No contact'}
+                      Delegate no.: <strong style={{ fontFamily: 'monospace' }}>{serialNo}</strong> &bull; {maskPhone(selectedAttendee.phone) || selectedAttendee.email || 'No contact'}
                     </div>
                     <div style={{ fontSize: '0.76rem', fontWeight: 700, color: selectedAttendee.qr_token ? 'var(--fc-success-text)' : 'var(--fc-warning-text)', marginTop: '4px' }}>
                       {selectedAttendee.qr_token ? 'QR Badge Already Active' : 'Ready to Pair Physical Badge'}
@@ -745,7 +725,7 @@ export default function AttendeeAssignQrPage() {
                           {attendeeLabel(a)}
                         </div>
                         <div style={{ fontSize: '0.76rem', color: 'var(--fc-text-muted)', marginTop: '2px' }}>
-                          Serial: <strong style={{ fontFamily: 'monospace' }}>{a.serial_no || ('KB26-' + a.attendee_id)}</strong> &bull; {maskPhone(a.phone) || a.email || 'No contact'}
+                          Delegate no.: <strong style={{ fontFamily: 'monospace' }}>{delegateLabelOf(a)}</strong> &bull; {maskPhone(a.phone) || a.email || 'No contact'}
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

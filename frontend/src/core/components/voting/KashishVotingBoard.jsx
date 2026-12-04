@@ -22,6 +22,7 @@ import {
   OpenInNewIcon,
   FileDownloadIcon
 } from '../common/Icons';
+import { confirmAction } from '../common/AppDialogs';
 
 const OUTCOME_TILES = [
   { key: 'counted', label: 'Counted', hint: "Registered delegates scanned in during the film's show, before voting, inside the voting period", tone: 'success' },
@@ -125,7 +126,7 @@ export default function KashishVotingBoard({ initialData, festivalId }) {
 
   const handlePublish = async () => {
     const again = data?.approval?.is_approved;
-    const ok = window.confirm(again
+    const ok = await confirmAction(again
       ? 'Publish the current standings? The winners screen and the Kashish app will switch to them.'
       : 'Publish these standings as the official Audience Choice results? The winners screen and the Kashish app will show them.');
     if (!ok) return;

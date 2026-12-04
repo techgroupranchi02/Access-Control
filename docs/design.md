@@ -118,6 +118,14 @@ These already exist and stay as they are. They are listed so other modules can r
 | Unassigned stock | Neutral `.fc-category-pill` |
 | Vote valid / flagged / voided | Success / Warning / Danger soft badge |
 
+### 3.6b Chart series *(new, 2026-11-30)*
+| Token | Use | Light | Dark |
+| --- | --- | --- | --- |
+| `--fc-chart-1` | First series (this edition, magnitude bars) | `#a82f2f` | `#d64545` |
+| `--fc-chart-2` | Second series (comparison, e.g. last edition) | `#2563eb` | `#3b82f6` |
+
+The pair passes the dataviz palette validator (lightness band, chroma floor, colour-blind separation, contrast) on `--fc-surface` in both themes. Grey failed it as a series colour (it reads as "no data"), so don't use text greys for a second series. Draw the second series dashed as a second cue, keep values and labels in text tokens, and give every chart a legend and a table view. Used by Analytics (`components/analytics/`) and Payouts › Revenue by deadline tier.
+
 ### 3.7 Legacy tokens
 `--bg-*`, `--text-*`, `--border-color`, `--color-*` and `--gradient-*` predate the `--fc-*` set. **Don't use them in new code.** During the rollout they are aliased to the `--fc-*` tokens and then removed.
 

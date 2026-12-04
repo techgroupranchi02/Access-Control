@@ -152,3 +152,20 @@ The production data and the other writers of `saas_qr` changed some details of t
 **Consequences**
 - `saas_qr` gains one nullable column and one unique index, which is additive. Other services' inserts are unaffected.
 - **Don't compute the number** from `qr_id` or `ROW_NUMBER()`, and always create badges through `createQrRows()`.
+
+## Amendment 4: Delegate label prefix per festival (2026-11-26)
+**Context**
+- The delegate label (`serial_no` in API responses, e.g. `KB26-0275`) was built with KASHISH's fixed `KB26-` prefix in FestiPlus (about 10 places) and in Freecomers_backend's online registration. Every other festival's delegates showed KASHISH's prefix, BISFF's 2,033 imported delegates included (ADR 0010).
+
+**Decision**
+- The prefix is the festival's **Settings › Audience › Registration form › Delegate labels** value (`audience_settings.settings_json.delegate_label_prefix`: letters and digits, up to 12, stored upper case; `PUT /api/audience/settings` refuses anything else with 400).
+- **When it's empty,** the prefix is made from the festival:
+  - the initials of its name, skipping connecting words (`x`, `and`, `of`, `the` …) and numbers;
+  - plus the last two digits of its year (a year in the name, else in the edition, else the start date).
+  - Examples: "KASHISH x BENGALURU 2026" gives `KB26`, so its existing labels stay consistent with no data change. "Bengaluru International Short Film Festival" with edition "Edition 4 · 2026" gives `BISFF26`.
+- **Where it's implemented:**
+  - FestiPlus: `core/services/delegateLabel.service.js` (`prefixFor`, cached a minute and cleared when the settings are saved; `delegateLabel(prefix, id)`). `GET /api/audience/settings` returns the made-up value as `delegate_label_prefix_default` for the field's placeholder.
+  - Freecomers_backend: `FilmFestivalController::delegateLabelPrefix()` applies the same rule to online registrations and the delegate pass. Checked against FestiPlus for 5 festivals: same prefixes.
+  - The frontend never builds the prefix: it shows the API's `serial_no` (`delegateLabelOf()` in `utils/attendeeDisplay.js`, which falls back to `#<number>`).
+- **A label already saved on a delegate** (`custom_data.serial_no`) is kept, because it's printed on their pass. A new prefix applies to delegates registered afterwards and to delegates without a saved label.
+- The label stays display only and is never a credential.

@@ -17,7 +17,7 @@ Guidance for working in this repository.
 # backend (port 4000)
 cd backend && npm run dev          # node src/app.js
 npm run migrate                    # migrations/run_all_migrations.js
-npm run seed                       # seeders/001_seed_data.js (demo pw: Demo@12345)
+# no seed: the old demo seeders are archived (seeders/archive/, unsafe on the shared DB)
 
 # frontend (port 5173, proxies /api -> 127.0.0.1:4000)
 cd frontend && npm run dev
@@ -30,9 +30,9 @@ npm run lint
   - Middleware order: helmet, CORS allowlist, permissions policy, general rate limiter, JSON body (10mb), cookie-parser.
   - `start()` tests the DB connection, then runs `loadPlugins(app)`, then adds the error and 404 handlers.
 - **Route files** live in `backend/src/core/routes/`. The main mounts are:
-  - `/api/auth` (also `/api/v1/auth`), `/api/events`, `/api/submissions`, `/api/team`, `/api/admin/saas`, `/api/admin`.
+  - `/api/auth` (`/api/v1/auth` keeps only `GET /google/callback`, the Google OAuth redirect URI), `/api/events`, `/api/submissions`, `/api/team`, `/api/admin/saas`, `/api/admin`.
   - `/api/modules/:moduleKey/settings`, served by the "Format B" settings engine.
-  - `modules.routes.js` exports several sub-routers: `/api/reviews`, `/api/calendar` (also mounted as `/api/schedule`), `/api/tasks`, `/api/departments`, `/api/guests`, `/api/chat`, `/api/sponsors`, `/api/payouts`, `/api/payments`, `/api/settings`, `/api/news`, `/api/analytics`.
+  - `modules.routes.js` exports several sub-routers: `/api/reviews`, `/api/calendar`, `/api/tasks`, `/api/departments`, `/api/guests`, `/api/chat`, `/api/sponsors`, `/api/payouts`, `/api/settings`. Every festival router runs `authenticate`, `requireEventId` (400 without a festival) and `requireFestivalMember` (403 for festivals the user isn't on); read the festival with `getEventId(req)` from `core/utils/eventId.js`, never a fixed fallback.
   - `audience.routes.js`: `/api/audience`, `/api/attendance`, `/api/voting`, `/api/registration`, plus the **unauthenticated** `/api/public/vote/:token` and `/api/public/*`.
   - `/api/kashish-sync`.
 - **Plugins**:
@@ -57,10 +57,14 @@ npm run lint
     - `req.user` for them has `id: null`, `adminId` and `isFreecomersAdmin` (`auth.middleware.js` › `toRequestUser`). `/auth/me` returns the same.
     - Record who acted with `core/utils/actor.js` (`actorUserId`, `actorAdminId`, `requiredActorUserId`, `logActor`). **Never fall back to a fixed user id such as 1.**
     - Tables that show an actor by name have a nullable `*_admin_id` column (migration 029) and show "Freecomers Admin". See [ADR 0007](docs/adr/0007-freecomers-admin-identity.md).
-    - `getProfile` adds a user as festival Admin automatically only when they own the festival.
+    - `getProfile` adds a user as festival Admin automatically only when they own the festival. It never falls back from a users id to the admins table, and never makes up an admin (ADR 0007, Amendment 1).
+  - **Every request re-checks the account** (`authenticate`): the user must still be able to sign in (`users.status` 1/2) or the admins row must exist; cached 60 s per account. A deactivated account gets 401 and the browser signs out.
   - **Festival users**: rows in the shared `users` table. Access comes from `user_event_groups` (admin, volunteer or jury), event ownership, or approved `film_festivals_claims`.
+    - **Who can sign in:** `users.status` 1 (onboarding done) or 2 (email verified, onboarding skipped); 0 (unverified) and 3 (deactivated) can't. Use `canSignInSql()` / `SIGN_IN_STATUSES` from `core/utils/userStatus.js`, never `status = 1`.
+    - **Group Config** ([ADR 0009](docs/adr/0009-team-group-config.md)): Team › Group Config (`/team/groups`, `GroupConfig.jsx`, `teamGroups.service.js`). Default groups (Admin, Jury, Volunteer) are read-only (global, rebuilt from the spec); custom groups belong to one festival and can be created, edited (409 on a stale save, `updated_at`) and deleted (members keep their default groups; invites lose the group). Reads need `team:view`; changes need festival Admin. Always join custom-group memberships with `ecg.event_id = uecg.event_id`. Only festival Admins can give the Admin group or a custom group with `team:manage` / `settings:manage` (`assertCanGrant`).
+    - **Team invitations** ([ADR 0008](docs/adr/0008-team-invitations.md)): Team › Add Team Member can invite an email with no usable account (`team_invitations`, `teamInvites.service.js`). The invite email says to create the Freecomers account with that email; `claimInvitations()` in password and Google login turns pending invites into team access before the role gate. Existing accounts get a "You've been added" email. Pending invites hold a seat; the seat limit is `event_user_limits.max_users` (SaaS console), default 25 (`teamSeatLimit`). Team edits change only festival groups, never the shared `users` / `individuals` rows. Signup/sign-in links come from `FREECOMERS_SITE_URL` and `FRONTEND_URL`.
 - **Route guards** (`core/middleware/permission.middleware.js`):
-  - `requirePermission('module.action')`: `.` and `:` mean the same thing, and so do `view` and `read`. It sets `req.permissionScope.scopeKey` to `all`, `jury_panel` or `assigned`.
+  - `requirePermission('module:action')`: write keys in the colon form the `permissions` table stores (`.` still works, and so do `view` / `read`), and only use keys that exist in `sync_specs_to_database.js`. It sets `req.permissionScope.scopeKey` to `all`, `jury_panel` or `assigned`.
   - `requireModule(key)`: checks the event has the module enabled.
   - **Full delegate list:** `/audience` and Bulk QR stock need `registration:view_roster`. Admin has it and volunteers don't, so volunteers only get Registration (spot registration and Assign QR) and Attendance.
     - Frontend check: `hooks/useCanViewRoster.js`.
@@ -74,7 +78,7 @@ npm run lint
 ## Multi-tenancy
 - The tenant is `events.event_id`. "Festival", "edition" and "event" mean the same thing in code. The legacy `festivals` and `editions` tables were renamed to `events`.
 - The current tenant comes from the `X-Event-Id`, `X-Edition-Id` or `X-Festival-Id` header, or the matching query param.
-  - **Pitfall:** many controllers' `getEventId(req)` silently fall back to `1`. Always scope queries by event explicitly.
+  - `getEventId(req)` (`core/utils/eventId.js`) returns null when no festival is sent; there is no fallback to a fixed festival (API review A2). Always scope queries by event explicitly.
 
 ## Database
 - **Connection**:
@@ -84,9 +88,11 @@ npm run lint
   - Files are named `backend/migrations/NNN_snake_description.js`, and each is a standalone node script.
   - They **must be idempotent** (`IF NOT EXISTS`, column checks), because Jenkins runs `npm run migrate` on every deploy.
   - **Data migrations** (e.g. `027_kashish_bengaluru_2026_schedule.js`) read a JSON file from `migrations/data/`, find their festival by a setting (never a hard-coded event id), and record each applied item in `data_seed_log`, so staff edits survive the next deploy. Schedule files are applied by `scheduleSeed.service.js`, which also runs when the Kashish event ID is saved in Voting Rules and from Screenings › Import films from Kashish, so the order of deploy and settings doesn't matter.
+  - **festease import** ([ADR 0010](docs/adr/0010-festease-data-import.md)): migration `034a_import_festease_data.js` (`festeaseImport.service.js`, input `migrations/data/festease/festease_import.json`) copies the retired festease app's data (BISFF 2026) into FestiPlus before 035 drops its tables: venues, the schedule as shows, check-ins as `venue_entries`, the uploaded list's never-registered people as delegates (`registration_type 'uploaded_list'`). 035 keeps the festease tables while they hold rows and the import's `done:<database>` marker is missing. Dev imported once from the nightly production copy (`scripts/one-off/import_festease.js --source mirror_fc_db`). Files in `migrations/data/` subfolders are not schedule files.
   - **The runner keeps going after a failed migration** and lists the failures at the end (exit 1). Jenkins still runs `npm run migrate || true`, so a green deploy does not mean every migration ran: check the deploy log for `FAILED`.
   - **Add each new migration to the `MIGRATION_SCRIPTS` array** in `migrations/run_all_migrations.js` by hand. The runner currently starts at 005.
 - **`venues` differs between databases**: production kept its own `venues` table (no `venue_name`), because migration 006 uses `CREATE TABLE IF NOT EXISTS`. Read venues only through `core/services/venues.service.js`, never `v.venue_name` in SQL.
+- **Server scripts and presence**: `users.is_online` / `last_activity` are set only by the presence service (Freecomers_backend `scripts/online_offline/`, systemd `online_offline` / `online-monitor` on the servers); don't write them from FestiPlus. Competition and work-listing jobs run on Laravel's scheduler (`config/scheduler.php`), not on public trigger URLs. `session_time` is legacy (dropped by 035 once nothing writes it).
 - **Shared Freecomers tables**: these come from the shared Freecomers DB, not from migrations. Never alter them destructively:
   - `admins`, `users`, the base `events` table, `film_festivals*`, `saas_attendees`, `saas_qr`, `delegate_reviews`, `countries`.
 
@@ -99,12 +105,14 @@ npm run lint
 - **Folders**:
   - `src/core/pages/*Page.jsx`: large page components that mostly use inline styles and CSS variables (`--fc-*`).
   - `src/core/components/`, `src/core/context/`, `src/core/hooks/`.
+- **Notices and dialogs**: never `alert()` / `confirm()` / `prompt()` (browser-drawn, they ignore the theme). Use `notify(msg)`, `await confirmAction(msg)` and `await promptText(msg, default)` from `components/common/AppDialogs.jsx` (mounted once in `App.jsx`).
+- **Tooltips**: use the plain `title` attribute. `components/common/GlobalTooltip.jsx` (mounted once in `App.jsx`) shows every `title` in the theme's colours (`.fc-global-tip`) instead of the browser's tooltip, which follows the OS theme. Opt out with `data-native-title`.
 - **QR scanning** uses `html5-qrcode` in `AttendancePage.jsx`, `AttendeeAssignQrPage.jsx` and `components/registration/AssignQrModal.jsx`.
 - **QR rendering** is local: use `components/common/QrCode.jsx` (`<QrCode value size />`, or `qrSvgMarkup()` for print HTML), built on the `qrcode` package. Never use an external QR image service: it is slow and sends badge credentials off-site.
 
 ## Conventions
 - **Routers**: create the router, call `router.use(authenticate)`, add `requireModule(...)`, then add `requirePermission(...)` on each route.
-- **Errors**: return `res.status(4xx|500).json({ error: '...' })`. Successful responses do not share one shape, so match the neighbouring endpoints.
+- **Errors**: return `res.status(4xx|500).json({ error: '...' })`, never `{ success: false, message }` (the frontend reads `error`). Successful responses do not share one shape, so match the neighbouring endpoints.
 - **Log lines**: prefix them with a tag such as `[PluginLoader]` or `[Permission]`.
 
 ## Domain glossary
@@ -115,7 +123,7 @@ npm run lint
   - **Desk (On Spot) registration needs only the mobile number** (10–15 digits, one delegate per mobile per festival: `findAttendeeByPhone()` compares the last 10 digits, `registerAttendee` returns `409`). Name may be `''` until the paper form is entered; show delegates with `attendeeLabel()` (`utils/attendeeDisplay.js`) or `labelOf()` / `COALESCE(NULLIF(TRIM(name),''), phone)` on the backend, never a bare `name`. `listAttendees` returns `details_pending` (no name or no email). The form schema's `required` flags still apply to the edit page and the public Laravel form.
   - **Confirmation email:** Laravel sends the first one for online registrations. FestiPlus sends it for desk registrations (On Spot form, "Email the confirmation", `registerAttendee` with `send_confirmation`) and after edits (the edit form's "Email the updated confirmation"), through `delegateConfirmationEmail.js` and `mail.service.js`. See [ADR 0006](docs/adr/0006-festiplus-delegate-confirmation-email.md), Amendment 2.
   - **Delegate category:** always one of the festival's `audience_categories` codes, resolved by `categoryResolver(eventId)` in `audience.controller.js` (code or name, any case; empty or unknown → the festival's first category). Never a fixed default such as `bangalore_general`.
-  - **Registration source:** `saas_attendees.registration_type` (`online` / `guest_online` from Laravel, `desk` from FestiPlus). Show it with `registrationSourceLabel()`; never write the source as fixed text.
+  - **Registration source:** `saas_attendees.registration_type` (`online` / `guest_online` from Laravel, `desk` from FestiPlus; festease rows use `On-Spot` and `uploaded_list`). Show it with `registrationSourceLabel()`; never write the source as fixed text.
 - **QR badges**: `saas_qr` rows, which are issued, assigned, revoked or bulk-generated as pre-printed stock. See [ADR 0001](docs/adr/0001-qr-credential-uuid-and-festival-serial.md).
   - **Lost badges** (ADR 0001, Amendment 2): `saas_qr.is_lost` / `lost_at` / `lost_by_user_id`.
     - A lost badge is refused at check-in, voting and pairing, and never returns to stock.
@@ -123,7 +131,7 @@ npm run lint
     - Any new "current badge" query must add `AND is_lost = 0`.
   - `qr_data` is a UUID, encoded in the QR image.
   - `serial_no` is a random 6-digit badge number, unique per `event_id`. The API returns it as **`badge_serial`**.
-  - `serial_no` in API responses is still the `KB26-xxxx` delegate label, which is display only and **never a credential**.
+  - `serial_no` in API responses is still the delegate label (`<prefix>-0275`), which is display only and **never a credential**. The prefix is the festival's Settings › Audience › Delegate labels value, else made from its name and year (KASHISH x BENGALURU 2026 gives KB26); build it only with `delegateLabel.service.js` (`prefixFor`, `delegateLabel`), never a fixed prefix. Freecomers_backend applies the same rule (`FilmFestivalController::delegateLabelPrefix`). See ADR 0001 Amendment 4.
   - Always create and look up badges through `core/services/qrCredential.service.js`.
   - `sequence_no` is the badge's permanent running number within its event (#1, #2 …, ADR 0001 Amendment 3), stored in `saas_qr.sequence_no`. `createQrRows()` assigns the event's highest number + 1 under a per-event lock; there is no counter table. Display only; never compute it from `qr_id`.
   - `saas_qr` is also written by Laravel and by `festease_backend`, so keep schema changes additive.
@@ -143,6 +151,8 @@ npm run lint
   - Print badges and passes only through `frontend/src/core/utils/passRenderer.js` and `components/print/PrintPassesDialog.jsx`. Never hard-code festival text (name, venue, dates) on a pass; it comes from the festival's records or the template.
 - **Screening blocks** (shows): venue time slots with a film playlist (`screening_blocks`, `screening_block_films`; Kashish films in `screening_block_kashish_films`), edited in Settings › Audience › Screenings (`ScreeningsEditor.jsx`). `voting_enabled` is off for ceremonies, panels and films out of the vote (KASHISH: the 4 features); their films' votes are `unscheduled` with the reason "Film's shows have no Audience Choice vote".
 - **Attendance**: gate check-ins recorded in `screening_checkins`. Every scan is kept (no unique key since migration 026); `scan_status` is `valid` (inside the selected show's window) or `outside_window` (before the window opens); once a show's window has closed its scans are refused (409) and the page turns scanning off. Count delegates with `COUNT(DISTINCT attendee_id)`. `GET /api/attendance/logs` is paged (`page`, `page_size` ≤ 200; returns `total`, `total_pages`); optional `max_id` lists only scans up to that id and returns `new_since_anchor`. The Venue Checkins card shows 25 / 50 / 100 rows per page (remembered in `localStorage` `fc_attendance_page_size`), scrolls inside its own box with a sticky header, and keeps pages 2+ still with `max_id` (a "N new scans · Show latest" button instead).
+  - **Venue entries** (`venue_entries`, ADR 0010): a delegate entering a venue with no show, imported from festease's gate check-ins. `GET /api/attendance/venue-entries` (`attendance:view`: paged list with venue/day/search filters plus a whole-festival summary by venue, day, category and hour) and `/venue-entries/export` (`attendance:export`, CSV). The Attendance page shows the section (`components/attendance/VenueEntries.jsx`) only when the festival has entries.
+  - **Venues** have no create API; imports use `venues.service.ensureVenue(eventId, name)`, which writes whichever `venues` shape the database has.
   - **Show times are wall-clock times in the festival's time zone** (`settings_json.timezone`, Settings › Audience › Screenings; else `FESTIVAL_TIMEZONE`; else the server's). Never turn a show date/time into a Date with `new Date('…T…')`: use `showWindows.localDate(date, time, timeZone)` and format times with `showWindows.clockLabel` / `dayLabel`. After changing windows, `showWindows.recomputeScanStatus(eventId)` re-marks stored scans. See ADR 0004 Amendment 8.
 - **Audience voting**: done through `/vote/:token`, stored in `audience_votes`, with scores in `audience_voting_scores`.
 - **Jury ballots**: kept separately in `jury_ballots`.
@@ -160,13 +170,18 @@ npm run lint
     - FestiPlus `/vote` is off for these festivals.
   - Votes are pulled from its API by `syncEventVotes()` in `kashish-sync.controller.js`, which runs automatically every `KASHISH_SYNC_INTERVAL_SEC` while a voting window is open (`core/services/kashishSyncScheduler.js`), plus a manual button.
   - A vote counts only for a registered, checked-in delegate. Attendees are never auto-created. Every vote gets a row in `kashish_vote_receipts`, and `audience_votes.qr_id` records the badge it was cast with.
+- **Analytics add-on** (`analytics` in `sync_specs_to_database.js`, permissions `analytics:view` / `analytics:export`, admin only; route `/analytics`, `AnalyticsPage.jsx` + `components/analytics/`): Growth Insights and Submissions Insights. **Shows demo data** (`core/data/demoAnalytics.js`) until it is wired to real submissions. Existing festivals start with it switched off; switch it on per festival in the SaaS console. On dev it is on for the test festival (event 14692) only.
+- **Submissions demo films** (ADR 0011, temporary): for the festivals in `DEMO_SUBMISSIONS_EVENT_IDS` (dev: 14692), `GET /events/:id/config` returns `demo.submissions` and the frontend answers Submissions / Reviews / Flags calls in the browser (`core/demo/submissions/`, axios adapter set in `services/api.js`). 42 demo films on the festival's real review stages; actions change session state only, never the database. Production never sets the variable. If you change a submissions endpoint's response, update `core/demo/submissions/handlers.js` too.
+- **Dashboard demo overview** (ADR 0011 Amendment 1, temporary): for the festivals in `DEMO_DASHBOARD_EVENT_IDS` (dev: 14692) the Dashboard shows `components/dashboard/DemoDashboard.jsx`, computed by `core/data/demoDashboard.js` from the other demo pages' stores; the config's `demo` flags are in `FestivalContext` (`demo`). Other festivals see "Coming soon".
+- **Demo pages** (ADR 0011 Amendment 2, temporary): Schedule, Tasks Board, Sponsors, Guests & Hospitality, Communications, Discovery and Analytics run on demo data (`core/data/demo*.js`). They show only for the festivals in `DEMO_PAGES_EVENT_IDS` (dev: 14692; never set in production); `components/common/DemoPagesGate.jsx` shows "Coming soon" to every other festival, and they are never a non-demo festival's landing page. When a page gets real data, remove its route from the gate.
+- **Payouts › Revenue by deadline tier**: `GET /api/payouts/by-deadline-tier` (`payouts:view`) groups real payments by `film_festivals_milestones`, with the same rule as the Gross Revenue KPI (base fee of payments that aren't refunded), so its total always matches; shown by `components/payouts/RevenueByTier.jsx`.
 - **Results**: `GET /api/public/results/:eventId` and the public winners screen `/results/:eventId` show standings only after the team approves them; before that the endpoint returns 403.
 
 ## Deployment
 - **Jenkins**: pushes to `main` deploy to prod, and any other branch deploys to dev.
   - Steps: `npm ci`, build the frontend, rsync, `npm run migrate || true`, `pm2 reload access-control-backend`, reload nginx.
 - **pm2**: `backend/ecosystem.config.cjs` runs one instance on port 4000.
-- **Backend env keys**: `DB_*`, `APP_PORT`, `NODE_ENV`, `FRONTEND_URL`, `JWT_SECRET_KEY`, `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URL`, `KASHISH_API_KEY`, `KASHISH_API_URL`, `KASHISH_MOVIES_API_URL` (optional), `KASHISH_SYNC_INTERVAL_SEC` (default 120; 0 disables auto-sync), `KASHISH_FULL_SYNC_INTERVAL_MIN` (default 60; 0 = full sync only on "Sync now"), `FESTIVAL_TIMEZONE` (optional IANA zone for festivals without their own), and `FREECOMERS_API_URL`.
+- **Backend env keys**: `DB_*`, `APP_PORT`, `NODE_ENV`, `FRONTEND_URL`, `JWT_SECRET_KEY`, `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URL`, `KASHISH_API_KEY`, `KASHISH_API_URL`, `KASHISH_MOVIES_API_URL` (optional), `KASHISH_SYNC_INTERVAL_SEC` (default 120; 0 disables auto-sync), `KASHISH_FULL_SYNC_INTERVAL_MIN` (default 60; 0 = full sync only on "Sync now"), `KASHISH_SYNC_LOG_RETENTION_DAYS` (default 90; 0 = never trim) and `KASHISH_SYNC_LOG_KEEP_PER_EVENT` (default 50): the daily clean-up of `kashish_sync_logs` in `logRetention.service.js`, which always keeps each festival's latest runs, `FESTIVAL_TIMEZONE` (optional IANA zone for festivals without their own), and `FREECOMERS_API_URL`.
   - `FREECOMERS_API_URL` is this environment's Freecomers Laravel API, used for media/avatar URLs, the login fallback and admin JWT checks.
     - If unset, it follows `FRONTEND_URL`: autovertest gives `api.autovertest.com`, anything else gives `api.freecomers.com`.
     - Never hard-code either host; use `env.freecomersApiUrl` and `utils/media.utils.js`.
