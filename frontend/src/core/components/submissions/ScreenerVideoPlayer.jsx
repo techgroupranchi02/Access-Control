@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 
-import { MovieIcon, LockIcon } from '../common/Icons';
+import { MovieIcon, OpenInNewIcon } from '../common/Icons';
 /**
  * Parses and extracts embed information from various video hosting platforms.
  * Supports: YouTube, Vimeo, Google Drive, direct HTML5 video files (mp4/webm).
@@ -165,24 +165,6 @@ export default function ScreenerVideoPlayer({
                 />
                 {videoInfo.platformName}
               </div>
-
-              <div
-                style={{
-                  background: 'rgba(0, 0, 0, 0.7)',
-                  backdropFilter: 'blur(4px)',
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  fontSize: '10.5px',
-                  fontWeight: 600,
-                  color: '#fbbf24',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  border: '1px solid rgba(251, 191, 36, 0.3)',
-                }}
-              >
-                <LockIcon size={11} /> DRM Protected
-              </div>
             </div>
 
             {/* Embed Frame / Player */}
@@ -222,7 +204,7 @@ export default function ScreenerVideoPlayer({
               padding: '24px',
               textAlign: 'center',
               background: 'linear-gradient(135deg, #13141c 0%, #0d0e14 100%)',
-              color: '#94a3b8',
+              color: 'var(--fc-text-muted)',
             }}
           >
             <div
@@ -245,10 +227,10 @@ export default function ScreenerVideoPlayer({
             <strong style={{ fontSize: '13px', color: '#f1f5f9', marginBottom: '4px' }}>
               {loadError ? 'Playback Preview Unavailable' : 'No Watch Link Attached'}
             </strong>
-            <p style={{ fontSize: '11.5px', color: '#94a3b8', margin: 0, maxWidth: '280px', lineHeight: 1.45 }}>
+            <p style={{ fontSize: '11.5px', color: 'var(--fc-text-muted)', margin: 0, maxWidth: '280px', lineHeight: 1.45 }}>
               {loadError
                 ? 'The video host restricted embedding. Use the external link button below to view.'
-                : 'No screener or watch link was attached to this project in the projects database.'}
+                : 'No screener link has been added for this film.'}
             </p>
           </div>
         )}
@@ -325,7 +307,7 @@ export default function ScreenerVideoPlayer({
               }}
               title="Open video link in a new tab"
             >
-              Watch External ↗
+              Watch externally <OpenInNewIcon size={13} />
             </a>
           )}
 

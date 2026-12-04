@@ -125,6 +125,15 @@ const env = {
   // Kashish sync log retention (API review D8): days to keep (0 = never trim) and runs always kept per festival
   kashishSyncLogRetentionDays: Number.isFinite(parseInt(process.env.KASHISH_SYNC_LOG_RETENTION_DAYS, 10)) ? Math.max(parseInt(process.env.KASHISH_SYNC_LOG_RETENTION_DAYS, 10), 0) : 90,
   kashishSyncLogKeepPerEvent: Number.isFinite(parseInt(process.env.KASHISH_SYNC_LOG_KEEP_PER_EVENT, 10)) ? Math.max(parseInt(process.env.KASHISH_SYNC_LOG_KEEP_PER_EVENT, 10), 0) : 50,
+  // Festivals (event ids, comma separated) whose Submissions module shows demo films for presentations. The
+  // browser then answers Submissions / Reviews / Flags calls from frontend/src/core/demo/submissions and never writes
+  // them to the database (docs/adr/0011-demo-data-layer.md). Dev only; leave unset in production.
+  demoSubmissionsEventIds: (process.env.DEMO_SUBMISSIONS_EVENT_IDS || '').split(',').map((v) => parseInt(v.trim(), 10)).filter(Number.isFinite),
+  // Festivals whose Dashboard shows the demo festival overview (built from the demo pages' data, ADR 0011). Dev only.
+  demoDashboardEventIds: (process.env.DEMO_DASHBOARD_EVENT_IDS || '').split(',').map((v) => parseInt(v.trim(), 10)).filter(Number.isFinite),
+  // Presentation pages with demo data (Schedule, Tasks Board, Sponsors, Guests, Communications, Discovery, Analytics):
+  // shown only for these festivals; every other festival sees "Coming soon" (ADR 0011 Amendment 2). Never set in production.
+  demoPagesEventIds: (process.env.DEMO_PAGES_EVENT_IDS || '').split(',').map((v) => parseInt(v.trim(), 10)).filter(Number.isFinite),
 };
 
 module.exports = env;

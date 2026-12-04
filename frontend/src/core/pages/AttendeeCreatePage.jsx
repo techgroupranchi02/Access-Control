@@ -3,7 +3,7 @@
  * 
  * Dedicated Full-Page Attendee Intake & Registration Form:
  * - 100% Dynamic form schema strictly synced from Audience Settings
- * - Left column: Pass Policy & NGMA Venue Pickup Information (data-driven)
+ * - Left column: Pass Policy & Venue Pickup Information (data-driven)
  * - Right column: Full interactive delegate registration with dynamic field validation
  * - Dynamic consent & legal checkboxes (no hardcoded fields or labels)
  * - Dynamic signature/place/date inputs (only rendered if configured in schema)
@@ -19,7 +19,8 @@ import { useCanViewRoster } from '../hooks/useCanViewRoster';
 import { attendeeLabel, isValidMobile, phoneDigitsOf } from '../utils/attendeeDisplay';
 import {
   CalendarTodayIcon,
-  CloseIcon
+  CloseIcon,
+  ArrowForwardIcon
 } from '../components/common/Icons';
 
 export default function AttendeeCreatePage() {
@@ -57,7 +58,7 @@ export default function AttendeeCreatePage() {
     community_identity: '',
     attended_mumbai: '',
     signature_name: '',
-    place: 'Bengaluru',
+    place: '',
     registration_date: new Date().toLocaleDateString('en-GB'),
     receive_updates: false,
     appear_in_attendee_list: false,
@@ -296,7 +297,7 @@ export default function AttendeeCreatePage() {
         community_identity: intakeForm.community_identity,
         attended_mumbai: intakeForm.attended_mumbai,
         signature_name: intakeForm.signature_name.trim(),
-        place: intakeForm.place || 'Bengaluru',
+        place: intakeForm.place || '',
         registration_date: intakeForm.registration_date,
         receive_updates: intakeForm.receive_updates,
         appear_in_attendee_list: intakeForm.appear_in_attendee_list,
@@ -522,7 +523,7 @@ export default function AttendeeCreatePage() {
                           onClick={() => navigate(`/registration/assign-qr/${a.attendee_id}`)}
                           style={{ border: 'none', background: 'none', color: 'var(--fc-brand-text)', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: '0.82rem' }}
                         >
-                          Assign pass to this delegate instead →
+                          Assign pass to this delegate instead <ArrowForwardIcon size={13} style={{ verticalAlign: '-2px' }} />
                         </button>
                       </li>
                     ))}
@@ -543,7 +544,7 @@ export default function AttendeeCreatePage() {
                           onClick={() => navigate(`/registration/assign-qr/${a.attendee_id}`)}
                           style={{ border: 'none', background: 'none', color: 'var(--fc-brand-text)', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: '0.82rem' }}
                         >
-                          Assign pass to this delegate instead →
+                          Assign pass to this delegate instead <ArrowForwardIcon size={13} style={{ verticalAlign: '-2px' }} />
                         </button>
                       </li>
                     ))}
@@ -748,7 +749,8 @@ export default function AttendeeCreatePage() {
                         {passDaysField.label || 'Select Days Attending'}:
                       </div>
                       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                        {(passDaysField.options || ['NOV 20th', 'NOV 21st', 'NOV 22nd', 'All Days']).map((d) => (
+                        {(passDaysField.options || []).length === 0 && <span style={{ fontSize: '0.78rem', color: 'var(--fc-text-muted)' }}>No days are set in the registration form.</span>}
+                        {(passDaysField.options || []).map((d) => (
                           <label key={d} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', cursor: 'pointer' }}>
                             <input 
                               type="checkbox"
@@ -808,10 +810,7 @@ export default function AttendeeCreatePage() {
                         {commField.label || 'Community Affiliation'}
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {(commField.options && commField.options.length > 0
-                          ? commField.options
-                          : ['A Proud LGBTQ+ person', 'An Ally', 'Still figuring out']
-                        ).map((item) => (
+                        {commField.options && commField.options.length > 0 ? commField.options.map((item) => (
                           <label key={item} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--fc-text-main)', cursor: 'pointer' }}>
                             <input 
                               type="radio" 
@@ -822,7 +821,10 @@ export default function AttendeeCreatePage() {
                             />
                             <span>{item}</span>
                           </label>
-                        ))}
+                        ))
+                          : (
+                            <input type="text" className="fc-input" value={intakeForm.community_identity || ''} onChange={(e) => setIntakeForm({ ...intakeForm, community_identity: e.target.value })} />
+                          )}
                       </div>
                     </div>
                   )}
@@ -830,7 +832,7 @@ export default function AttendeeCreatePage() {
                   {mumbaiField && (
                     <div>
                       <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--fc-text-secondary)', marginBottom: '6px' }}>
-                        {mumbaiField.label || 'Attended KASHISH in Mumbai?'}
+                        {mumbaiField.label || 'Attended a previous edition?'}
                       </div>
                       <div style={{ display: 'flex', gap: '16px' }}>
                         {(mumbaiField.options && mumbaiField.options.length > 0 ? mumbaiField.options : ['Yes', 'No']).map((ans) => (

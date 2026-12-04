@@ -12,6 +12,7 @@ import {
   SearchIcon,
   CloseIcon,
   CrownIcon, InfoIcon } from '../common/Icons';
+import { notify, confirmAction } from '../common/AppDialogs';
 
 export default function FinalistsBoard({ 
   stage,
@@ -137,7 +138,7 @@ export default function FinalistsBoard({
 
   // Admin chooses a winner for a category
   const handleSelectWinner = async (awardName, film, catId) => {
-    if (!window.confirm(`Crown "${film.title}" as the Official Winner for "${awardName}"?`)) {
+    if (!await confirmAction(`Crown "${film.title}" as the Official Winner for "${awardName}"?`)) {
       return;
     }
 
@@ -158,7 +159,7 @@ export default function FinalistsBoard({
       }
     } catch (err) {
       console.error('Failed to select winner:', err);
-      alert(err.response?.data?.error || 'Failed to select winner.');
+      notify(err.response?.data?.error || 'Failed to select winner.');
     } finally {
       setActionLoading(false);
     }
@@ -166,7 +167,7 @@ export default function FinalistsBoard({
 
   // Revoke winner status
   const handleRemoveWinner = async (awardName, film) => {
-    if (!window.confirm(`Revoke Winner title for "${film.title}" in "${awardName}"?`)) {
+    if (!await confirmAction(`Revoke Winner title for "${film.title}" in "${awardName}"?`)) {
       return;
     }
 
@@ -186,7 +187,7 @@ export default function FinalistsBoard({
       }
     } catch (err) {
       console.error('Failed to remove winner:', err);
-      alert(err.response?.data?.error || 'Failed to remove winner.');
+      notify(err.response?.data?.error || 'Failed to remove winner.');
     } finally {
       setActionLoading(false);
     }
@@ -328,16 +329,12 @@ export default function FinalistsBoard({
       }}>
         <div>
           <div className="fc-stage-board-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ color: 'var(--fc-brand, #a82f2f)', fontSize: '13px', lineHeight: 1 }}>●</span>
             <strong style={{ fontSize: '15px', color: 'var(--fc-text-main, #1e293b)' }}>
-              Admin View — {stageName} &amp; Winner Selection
+              {stageName}
             </strong>
             <span style={{ fontSize: '12px', color: 'var(--fc-text-muted, #64748b)', marginLeft: '6px' }}>
               ({uniqueFinalistFilms.length} Finalists)
             </span>
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary, #64748b)', marginTop: '3px' }}>
-            Finalist films ranked according to jury ratings. Crown one official winner for each award category.
           </div>
         </div>
 
@@ -447,11 +444,9 @@ export default function FinalistsBoard({
 
               {/* Status summary */}
               <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--fc-brand)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--fc-brand-text)' }}>
                   {totalWinnersChosen} of {categories.length} Categories Awarded
                 </span>
-                <span style={{ color: 'var(--fc-border)' }}>·</span>
-                <span>{uniqueFinalistFilms.length} Finalists Competing</span>
               </div>
             </div>
 
@@ -566,7 +561,7 @@ export default function FinalistsBoard({
                               )}
                             </div>
                             <div style={{ fontSize: '11px', color: 'var(--fc-text-muted, #64748b)', marginTop: '2px' }}>
-                              Dir. {film.director || 'Filmmaker'}
+                              Dir. {film.director || '—'}
                               {film.country ? ` · ${film.country}` : ''}
                               {film.runtime_minutes ? ` · ${film.runtime_minutes}m` : ''}
                             </div>
@@ -575,7 +570,7 @@ export default function FinalistsBoard({
                           {/* Submission Category / Format */}
                           <td className="st-half-a" data-label="Category">
                             <span className="fc-category-pill">
-                              {film.category || 'General'}
+                              {film.category || '—'}
                             </span>
                           </td>
 
@@ -604,7 +599,7 @@ export default function FinalistsBoard({
                                     <span>{a.award_name}</span>
                                     {a.is_winner && (
                                       <span style={{ fontSize: '9.5px', background: '#facc15', color: '#713f12', padding: '0 4px', borderRadius: '3px', fontWeight: 800 }}>
-                                        ★
+                                        Winner
                                       </span>
                                     )}
                                   </span>
@@ -678,7 +673,7 @@ export default function FinalistsBoard({
                                           textDecoration: 'underline'
                                         }}
                                       >
-                                        Change
+                                        Revoke
                                       </button>
                                     </div>
                                   );
@@ -762,7 +757,7 @@ export default function FinalistsBoard({
                   {/* Header Row */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <TrophyIcon size={16} style={{ color: 'var(--fc-brand, #e11d48)' }} />
+                      <TrophyIcon size={16} style={{ color: 'var(--fc-brand-text)' }} />
                       <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--fc-text-main, #1e293b)', margin: 0 }}>
                         {cat.name}
                       </h3>
@@ -910,7 +905,7 @@ export default function FinalistsBoard({
                                       textDecoration: 'underline'
                                     }}
                                   >
-                                    Change
+                                    Revoke
                                   </button>
                                 </div>
                               ) : (
@@ -989,7 +984,7 @@ export default function FinalistsBoard({
                         {film.title}
                       </strong>
                       <span style={{ fontSize: '11px', color: 'var(--fc-text-secondary, #64748b)' }}>
-                        {film.director ? `(${film.director})` : ''} · {film.category || 'General'}
+                        {film.director ? `(${film.director})` : ''} · {film.category || '—'}
                       </span>
                     </div>
 
@@ -1033,7 +1028,7 @@ export default function FinalistsBoard({
             disabled={actionLoading}
             onClick={async () => {
               if (totalWinnersChosen === 0) {
-                if (!window.confirm(`No winners have been crowned yet. Do you still want to proceed to ${nextStageName}?`)) {
+                if (!await confirmAction(`No winners have been crowned yet. Do you still want to proceed to ${nextStageName}?`)) {
                   return;
                 }
               }
@@ -1050,7 +1045,7 @@ export default function FinalistsBoard({
                 if (onRefreshPipeline) onRefreshPipeline();
               } catch (e) {
                 console.warn('advance-to-winners error:', e);
-                alert(e.response?.data?.error || 'Failed to advance to winners.');
+                notify(e.response?.data?.error || 'Failed to advance to winners.');
               } finally {
                 setActionLoading(false);
               }
@@ -1071,7 +1066,7 @@ export default function FinalistsBoard({
               transition: 'background 0.15s ease'
             }}
           >
-            <TrophyIcon size={15} /> View Official {nextStageName} <ArrowForwardIcon size={14} />
+            <TrophyIcon size={15} /> Advance to {nextStageName} <ArrowForwardIcon size={14} />
           </button>
         )}
       </div>

@@ -18,6 +18,7 @@ const payoutController = require('../controllers/payout.controller');
 const departmentController = require('../controllers/department.controller');
 const modulesController = require('../controllers/modules.controller');
 const settingsController = require('../controllers/settings.controller');
+const discountController = require('../controllers/discount.controller');
 
 // ── Module Subrouters ────────────────────────────────────────────────
 const reviewRouter = express.Router();
@@ -29,6 +30,7 @@ const chatRouter = express.Router();
 const sponsorsRouter = express.Router();
 const payoutsRouter = express.Router();
 const settingsRouter = express.Router();
+const discountsRouter = express.Router();
 
 // Apply authentication to all module subrouters
 [
@@ -41,6 +43,7 @@ const settingsRouter = express.Router();
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
+  discountsRouter,
 ].forEach(r => r.use(authenticate, requireEventId, requireFestivalMember)); // a user can only act on festivals they belong to
 
 // ── Review & Scoring Pipeline ─────────────────────────────────────────
@@ -82,7 +85,20 @@ sponsorsRouter.put('/deliverables/:id/status', requirePermission('sponsors:manag
 // ── Payouts ───────────────────────────────────────────────────────────
 payoutsRouter.get('/', requirePermission('payouts:view'), payoutController.list);
 payoutsRouter.get('/export-csv', requirePermission('payouts:view'), payoutController.exportCsv);
+payoutsRouter.get('/by-deadline-tier', requirePermission('payouts:view'), payoutController.revenueByDeadlineTier);
 payoutsRouter.get('/:paymentId/receipt', requirePermission('payouts:view'), payoutController.getReceipt);
+
+// ── Discount and Waiver (coupons) ─────────────────────────────────────
+discountsRouter.use(requireModule('discounts'));
+discountsRouter.get('/', requirePermission('discount:view'), discountController.list);
+discountsRouter.get('/options', requirePermission('discount:view'), discountController.options);
+discountsRouter.get('/uses', requirePermission('discount:view'), discountController.allUses);
+discountsRouter.get('/:id', requirePermission('discount:view'), discountController.get);
+discountsRouter.get('/:id/uses', requirePermission('discount:view'), discountController.uses);
+discountsRouter.post('/', requirePermission('discount:manage'), discountController.create);
+discountsRouter.put('/:id', requirePermission('discount:manage'), discountController.update);
+discountsRouter.post('/:id/status', requirePermission('discount:manage'), discountController.setStatus);
+discountsRouter.delete('/:id', requirePermission('discount:manage'), discountController.remove);
 
 // ── Departments ───────────────────────────────────────────────────────
 departmentsRouter.use(requireModule('departments'));
@@ -128,4 +144,5 @@ module.exports = {
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
+  discountsRouter,
 };

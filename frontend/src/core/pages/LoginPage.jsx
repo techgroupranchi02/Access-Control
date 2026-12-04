@@ -47,7 +47,8 @@ export default function LoginPage() {
       }
       const festivalParam = urlParams.get('festival') || urlParams.get('edition');
       if (festivalParam) {
-        return `/dashboard?festival=${festivalParam}`;
+        // Land via the normal first-screen rule once the festival is selected (not always the Dashboard)
+        return `/?festival=${festivalParam}`;
       }
     } catch (e) {
       console.warn('Failed to parse redirect param', e);
@@ -139,13 +140,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleForgotPassword = (e) => {
-    e.preventDefault();
-    alert(
-      'To recover or reset your festival workbench credentials, please contact your Festival Administrator or ffesti Plus Operations Support at support@ffesti.com'
-    );
-  };
-
   return (
     <div className="fc-login-centered-page">
       {/* Ambient Radial Cinema Glow */}
@@ -194,8 +188,15 @@ export default function LoginPage() {
             id="custom-google-signin-btn"
             className="fc-custom-google-btn"
             onClick={handleGoogleClick}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleGoogleClick();
+              }
+            }}
             role="button"
             tabIndex={0}
+            aria-disabled={googleLoading || loading ? 'true' : undefined}
             style={{
               opacity: googleLoading || loading ? 0.6 : 1,
               pointerEvents: googleLoading || loading ? 'none' : 'auto',
@@ -333,7 +334,7 @@ export default function LoginPage() {
                 id="login-email"
                 type="email"
                 className="fc-login-input with-icon"
-                placeholder="freecomersfilmworks@gmail.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

@@ -12,6 +12,7 @@ import {
   ViewListIcon,
   SearchIcon,
   CloseIcon, CheckIcon } from '../common/Icons';
+import { notify, confirmAction } from '../common/AppDialogs';
 
 export default function WinnersBoard({
   stage,
@@ -63,7 +64,7 @@ export default function WinnersBoard({
 
   // Admin revoking a winner title
   const handleRevokeWinner = async (awardName, film) => {
-    if (!window.confirm(`Revoke the Winner title for "${film.title}" in "${awardName}"?`)) {
+    if (!await confirmAction(`Revoke the Winner title for "${film.title}" in "${awardName}"?`)) {
       return;
     }
 
@@ -82,7 +83,7 @@ export default function WinnersBoard({
       }
     } catch (err) {
       console.error('Failed to revoke winner:', err);
-      alert(err.response?.data?.error || 'Failed to revoke winner.');
+      notify(err.response?.data?.error || 'Failed to revoke winner.');
     } finally {
       setActionLoading(false);
     }
@@ -180,13 +181,10 @@ export default function WinnersBoard({
       }}>
         <div>
           <div className="fc-stage-board-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <TrophyIcon size={20} style={{ color: 'var(--fc-brand, #a82f2f)' }} />
+            <TrophyIcon size={20} style={{ color: 'var(--fc-brand-text)' }} />
             <strong style={{ fontSize: '16px', color: 'var(--fc-text-main, #0f172a)', fontWeight: 800 }}>
               {stageName} — Official Honours
             </strong>
-          </div>
-          <div style={{ fontSize: '12.5px', color: 'var(--fc-text-secondary, #64748b)', marginTop: '4px' }}>
-            Official category-wise award winners crowned by the festival director and jury panel.
           </div>
         </div>
 
@@ -320,13 +318,6 @@ export default function WinnersBoard({
             )}
           </div>
 
-          <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontWeight: 600, color: 'var(--fc-brand)' }}>
-              {stats.awardedCategories} Winners Crowned
-            </span>
-            <span style={{ color: 'var(--fc-border)' }}>·</span>
-            <span>{categoryWinners.length} Award Categories Total</span>
-          </div>
         </div>
 
         {/* Row 2: Category Filter Pills */}
@@ -382,7 +373,7 @@ export default function WinnersBoard({
                 className={`fc-nom-filter-pill ${isActive ? 'active' : ''}`}
                 onClick={() => setSelectedFilterPill(cat.name)}
               >
-                <TrophyIcon size={12} style={{ color: isActive ? '#ffffff' : (hasWin ? '#d97706' : undefined) }} />
+                <TrophyIcon size={12} style={{ color: isActive ? '#ffffff' : (hasWin ? 'var(--fc-warning-text)' : undefined) }} />
                 <span>{cat.name}</span>
                 {hasWin && <CheckIcon size={11} style={{ color: isActive ? '#ffffff' : 'var(--fc-success)' }} />}
               </button>
@@ -450,7 +441,7 @@ export default function WinnersBoard({
                           {winner ? (
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <CrownIcon size={14} style={{ color: '#d97706', flexShrink: 0 }} />
+                                <CrownIcon size={14} style={{ color: 'var(--fc-warning-text)', flexShrink: 0 }} />
                                 <strong 
                                   style={{ 
                                     fontSize: '13.5px', 
@@ -464,13 +455,13 @@ export default function WinnersBoard({
                                 </strong>
                               </div>
                               <div style={{ fontSize: '11px', color: 'var(--fc-text-muted, #64748b)', marginTop: '2px', marginLeft: '20px' }}>
-                                Dir. {winner.director || 'Filmmaker'}
+                                Dir. {winner.director || '—'}
                                 {winner.country ? ` · ${winner.country}` : ''}
                                 {winner.runtime_minutes ? ` · ${winner.runtime_minutes}m` : ''}
                               </div>
                             </div>
                           ) : (
-                            <span style={{ fontSize: '11.5px', color: '#b45309', background: '#fef3c7', padding: '3px 8px', borderRadius: '4px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: '11.5px', color: 'var(--fc-warning-text)', background: 'var(--fc-warning-bg)', padding: '3px 8px', borderRadius: '4px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                               <HourglassIcon size={11} /> No winner crowned yet
                             </span>
                           )}
@@ -480,7 +471,7 @@ export default function WinnersBoard({
                         <td className="st-half-a" data-label="Category">
                           {winner ? (
                             <span className="fc-category-pill">
-                              {winner.category || 'General'}
+                              {winner.category || '—'}
                             </span>
                           ) : (
                             <span style={{ fontSize: '11.5px', color: 'var(--fc-text-muted)', fontStyle: 'italic' }}>
@@ -497,8 +488,8 @@ export default function WinnersBoard({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '4px',
-                                background: ratingVal >= 4.5 ? '#f0fdf4' : ratingVal >= 4.0 ? '#eff6ff' : '#f8fafc',
-                                color: ratingVal >= 4.5 ? '#15803d' : ratingVal >= 4.0 ? '#1d4ed8' : '#475569',
+                                background: ratingVal >= 4.5 ? 'var(--fc-success-bg)' : ratingVal >= 4.0 ? 'var(--fc-info-bg)' : 'var(--fc-surface)',
+                                color: ratingVal >= 4.5 ? 'var(--fc-success-text)' : ratingVal >= 4.0 ? 'var(--fc-info-text)' : 'var(--fc-text-secondary)',
                                 border: `1px solid ${ratingVal >= 4.5 ? 'var(--fc-success-border)' : ratingVal >= 4.0 ? 'var(--fc-info-border)' : 'var(--fc-border)'}`,
                                 padding: '3px 9px',
                                 borderRadius: '6px',
@@ -507,10 +498,10 @@ export default function WinnersBoard({
                               }}>
                                 <StarIcon size={12} style={{ color: '#eab308' }} />
                                 <span>{ratingVal > 0 ? ratingVal.toFixed(2) : 'Unrated'}</span>
-                                <span style={{ fontSize: '10px', fontWeight: 500, color: '#64748b' }}>/ 5.0</span>
+                                <span style={{ fontSize: '10px', fontWeight: 500, color: 'var(--fc-text-muted)' }}>/ 5.0</span>
                               </div>
                               {winner.review_count > 0 && (
-                                <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '2px' }}>
+                                <div style={{ fontSize: '10.5px', color: 'var(--fc-text-muted)', marginTop: '2px' }}>
                                   {winner.review_count} reviews
                                 </div>
                               )}
@@ -580,7 +571,7 @@ export default function WinnersBoard({
                                   style={{
                                     background: 'none',
                                     border: 'none',
-                                    color: '#dc2626',
+                                    color: 'var(--fc-danger-text)',
                                     fontSize: '11px',
                                     fontWeight: 700,
                                     cursor: actionLoading ? 'not-allowed' : 'pointer',
@@ -592,17 +583,7 @@ export default function WinnersBoard({
                                 </button>
                               </>
                             ) : (
-                              onGoToFinalists && (
-                                <button
-                                  type="button"
-                                  className="fc-btn fc-btn-primary fc-btn-xs"
-                                  onClick={onGoToFinalists}
-                                  title={`Go to ${prevStageName} to select winner for this award`}
-                                  style={{ padding: '3px 9px', fontSize: '11px', borderRadius: '6px' }}
-                                >
-                                  Crown Winner
-                                </button>
-                              )
+                              <span style={{ fontSize: '11px', color: 'var(--fc-text-muted)', fontStyle: 'italic' }}>Not awarded yet</span>
                             )}
                           </div>
                         </td>
@@ -618,7 +599,7 @@ export default function WinnersBoard({
         /* ── 2. CARDS BOARD VIEW (Detailed Showcase Cards) ──────────────── */
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '24px' }}>
           {filteredCategoryWinners.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '36px', color: '#94a3b8', fontStyle: 'italic', border: '1px dashed #cbd5e1', borderRadius: '10px' }}>
+            <div style={{ textAlign: 'center', padding: '36px', color: 'var(--fc-text-muted)', fontStyle: 'italic', border: '1px dashed var(--fc-border-strong)', borderRadius: '10px' }}>
               No award categories matched your search.
             </div>
           ) : (
@@ -641,7 +622,7 @@ export default function WinnersBoard({
                   {/* Category Header Row */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <TrophyIcon size={16} style={{ color: 'var(--fc-brand, #a82f2f)' }} />
+                      <TrophyIcon size={16} style={{ color: 'var(--fc-brand-text)' }} />
                       <h3 style={{ fontSize: '15.5px', fontWeight: 800, color: 'var(--fc-text-main, #0f172a)', margin: 0 }}>
                         {cat.category_name}
                       </h3>
@@ -683,7 +664,7 @@ export default function WinnersBoard({
                           justifyContent: 'center',
                           flexShrink: 0
                         }}>
-                          <CrownIcon size={24} style={{ color: '#d97706' }} />
+                          <CrownIcon size={24} style={{ color: 'var(--fc-warning-text)' }} />
                         </div>
 
                         <div>
@@ -734,10 +715,10 @@ export default function WinnersBoard({
                           gap: '6px'
                         }}>
                           <StarIcon size={14} style={{ color: '#eab308' }} />
-                          <strong style={{ fontSize: '13.5px', color: '#854d0e' }}>
+                          <strong style={{ fontSize: '13.5px', color: 'var(--fc-warning-text)' }}>
                             {parseFloat(winner.jury_rating || 0).toFixed(2)}
                           </strong>
-                          <span style={{ fontSize: '11px', color: '#a16207' }}>/ 5.0</span>
+                          <span style={{ fontSize: '11px', color: 'var(--fc-warning-text)' }}>/ 5.0</span>
                         </div>
                       </div>
 
@@ -748,9 +729,9 @@ export default function WinnersBoard({
                             type="button"
                             onClick={() => onViewFilm({ id: winner.submission_id || winner.id, title: winner.title, director: winner.director, category: winner.category })}
                             style={{
-                              background: '#ffffff',
-                              border: '1px solid #cbd5e1',
-                              color: '#334155',
+                              background: 'var(--fc-surface-card)',
+                              border: '1px solid var(--fc-border-strong)',
+                              color: 'var(--fc-text-secondary)',
                               borderRadius: '6px',
                               padding: '6px 12px',
                               fontSize: '11.5px',
@@ -768,7 +749,7 @@ export default function WinnersBoard({
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: '#dc2626',
+                            color: 'var(--fc-danger-text)',
                             fontSize: '11.5px',
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -792,29 +773,15 @@ export default function WinnersBoard({
                     }}>
                       No official winner selected for this category yet.{' '}
                       {onGoToFinalists && (
-                        <button
-                          type="button"
-                          onClick={onGoToFinalists}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--fc-brand, #a82f2f)',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            textDecoration: 'underline',
-                            marginLeft: '4px'
-                          }}
-                        >
-                          Select a winner in {prevStageName}
-                        </button>
+                        <span style={{ marginLeft: '4px', color: 'var(--fc-text-muted)', fontStyle: 'italic' }}>Not awarded yet</span>
                       )}
                     </div>
                   )}
 
                   {/* ── RUNNER-UP NOMINEES LIST ─────────────────────────────── */}
                   {nominees.length > 0 && (
-                    <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #f1f5f9' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 800, color: '#94a3b8', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '10px' }}>
+                    <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--fc-border-subtle)' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--fc-text-muted)', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '10px' }}>
                         Other Nominated Finalists ({nominees.length})
                       </div>
 
@@ -834,7 +801,7 @@ export default function WinnersBoard({
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <span style={{ color: '#94a3b8', fontWeight: 700, fontSize: '11px' }}>#{idx + 2}</span>
+                              <span style={{ color: 'var(--fc-text-muted)', fontWeight: 700, fontSize: '11px' }}>#{idx + 2}</span>
                               <strong 
                                 style={{ 
                                   color: 'var(--fc-text-main, #334155)',
@@ -844,8 +811,8 @@ export default function WinnersBoard({
                               >
                                 {nom.title}
                               </strong>
-                              <span style={{ color: '#64748b', fontSize: '11px' }}>
-                                {nom.director ? `(${nom.director})` : ''} · {nom.category || 'General'}
+                              <span style={{ color: 'var(--fc-text-muted)', fontSize: '11px' }}>
+                                {nom.director ? `(${nom.director})` : ''} · {nom.category || '—'}
                               </span>
                             </div>
 
@@ -904,12 +871,12 @@ export default function WinnersBoard({
                         {film.title}
                       </strong>
                       <span style={{ fontSize: '11px', color: 'var(--fc-text-secondary, #64748b)' }}>
-                        {film.director ? `(${film.director})` : ''} · {film.category || 'General'}
+                        {film.director ? `(${film.director})` : ''} · {film.category || '—'}
                       </span>
                     </div>
 
                     <div>
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '2px 8px', borderRadius: '4px' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--fc-success-text)', background: 'var(--fc-success-bg)', padding: '2px 8px', borderRadius: '4px' }}>
                         Winner Stage
                       </span>
                     </div>
@@ -920,66 +887,6 @@ export default function WinnersBoard({
           )}
         </div>
       )}
-
-      {/* ── BOTTOM ACTIONS ─────────────────────────────────────────────── */}
-      <div className="fc-stage-board-foot" style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        paddingTop: '16px',
-        borderTop: '1px solid var(--fc-border, #f1f5f9)'
-      }}>
-        <div style={{ fontSize: '12.5px', color: 'var(--fc-text-secondary, #64748b)' }}>
-          Official Festival Winners list can be exported as CSV for press releases, certificates, and trophy engraving.
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            style={{
-              background: 'var(--fc-surface-card, #ffffff)',
-              border: '1px solid var(--fc-border, #cbd5e1)',
-              color: 'var(--fc-text-main, #334155)',
-              borderRadius: '8px',
-              padding: '8px 16px',
-              fontSize: '12.5px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <FileDownloadIcon size={14} /> Download Press List (CSV)
-          </button>
-
-          {onGoToFinalists && (
-            <button
-              type="button"
-              onClick={onGoToFinalists}
-              style={{
-                background: 'var(--fc-brand, #a82f2f)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 18px',
-                fontSize: '12.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                boxShadow: '0 2px 6px rgba(168, 47, 47, 0.25)'
-              }}
-            >
-              <ArrowBackIcon size={14} /> Back to {prevStageName}
-            </button>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

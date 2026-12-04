@@ -37,7 +37,7 @@ export default function BulkAssignModal({
     f => !f.review_state_id || f.current_stage_name === 'Submitted' || f.status === 'Submitted'
   );
 
-  const stage1Name = stages && stages.length > 0 ? (stages[0].unique_name || stages[0].name) : 'Round 1: Screening';
+  const stage1Name = stages && stages.length > 0 ? (stages[0].unique_name || stages[0].name) : 'the first stage';
   const singleFilmTitle = selectedFilmsList.length === 1 ? selectedFilmsList[0].title : null;
 
   const toggleJury = (juryId) => {
@@ -96,7 +96,7 @@ export default function BulkAssignModal({
                   height: '32px',
                   borderRadius: '8px',
                   background: 'rgba(168, 47, 47, 0.1)',
-                  color: 'var(--fc-brand, #a82f2f)',
+                  color: 'var(--fc-brand-text)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -153,7 +153,7 @@ export default function BulkAssignModal({
               <div className="fc-unified-notice-banner">
                 <FlashOnIcon size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                 <div className="fc-unified-notice-text">
-                  <strong>Unified Stage Advance:</strong> Because {selectedFilmIds.length > 1 ? 'these films are' : 'this film is'} currently in <em>Submitted (Intake)</em>, assigning reviewers will automatically transition {selectedFilmIds.length > 1 ? 'them' : 'it'} to <strong>{stage1Name}</strong> and activate each reviewer's scorecard.
+                  Assigning reviewers also moves {selectedFilmIds.length > 1 ? 'these films' : 'this film'} to <strong>{stage1Name}</strong>.
                 </div>
               </div>
             )}
@@ -166,7 +166,7 @@ export default function BulkAssignModal({
                 type="button"
                 onClick={selectAll}
                 className="fc-btn-subtle"
-                style={{ fontSize: '12px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--fc-brand, #a82f2f)', fontWeight: 600 }}
+                style={{ fontSize: '12px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--fc-brand-text)', fontWeight: 600 }}
               >
                 {selectedJuryIds.length === availableJury.length ? 'Deselect All' : 'Select All'}
               </button>
@@ -250,7 +250,7 @@ export default function BulkAssignModal({
                           {displayName}
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--fc-text-muted)' }}>
-                          {jury.role || 'Screening Jury'} · {jury.email}
+                          {jury.role || 'Jury'} · {jury.email}
                         </div>
                       </div>
                     </label>
@@ -259,9 +259,6 @@ export default function BulkAssignModal({
               )}
             </div>
 
-            <p style={{ marginTop: '12px', marginBottom: 0, fontSize: '12px', color: 'var(--fc-text-secondary, #64748b)', lineHeight: 1.4 }}>
-              Assigned jury members will have these films visible in their personal evaluation queue under <code>scope_key: assigned</code>.
-            </p>
           </div>
 
           <div
@@ -306,7 +303,7 @@ export default function BulkAssignModal({
               {submitting
                 ? (hasSubmittedFilms ? 'Promoting & Assigning...' : 'Assigning...')
                 : (hasSubmittedFilms
-                    ? (<><FlashOnIcon size={15} /> Move to Round 1 & Assign ({selectedJuryIds.length})</>)
+                    ? (<><FlashOnIcon size={15} /> Move to {stage1Name} & assign ({selectedJuryIds.length})</>)
                     : `Assign (${selectedJuryIds.length}) Jurors`
                   )
               }

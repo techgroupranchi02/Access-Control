@@ -121,9 +121,6 @@ export default function TasksPage() {
       <div className="fc-page-header">
         <div>
           <h1 className="fc-page-title">Operational Tasks</h1>
-          <p className="fc-page-subtitle">
-            {tasks.length} tasks · {counts.unassigned} unassigned · {counts.overdue} overdue
-          </p>
         </div>
         <button type="button" className="fc-btn-primary fc-board-create" onClick={() => { setNewTask(emptyTask()); setShowModal(true); }}>
           <AddIcon size={16} /> Create Task

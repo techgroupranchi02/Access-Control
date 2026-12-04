@@ -21,6 +21,7 @@ import {
   CloseIcon
 } from '../components/common/Icons';
 import { attendeeLabel as fullLabel, maskPhone as maskMobile, maskEmail as maskMail } from '../utils/attendeeDisplay';
+import { confirmAction } from '../components/common/AppDialogs';
 
 // Contact details show partly hidden: mobile first 3 + last 4, email first 2 + last 1 before the @
 const attendeeLabel = (a) => fullLabel(a, undefined, { maskPhone: true });
@@ -114,7 +115,7 @@ export default function LostBadgePage() {
       return;
     }
     const label = selected.badge_serial ? `badge #${selected.badge_serial}` : 'the badge';
-    if (!window.confirm(`Mark ${label} of ${attendeeLabel(selected)} as lost? It will stop working everywhere and can't be used again.`)) return;
+    if (!await confirmAction(`Mark ${label} of ${attendeeLabel(selected)} as lost? It will stop working everywhere and can't be used again.`)) return;
     setMarking(true);
     setError('');
     try {

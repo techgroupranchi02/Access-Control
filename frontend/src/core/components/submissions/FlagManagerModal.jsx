@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../../services/api';
-import { CloseIcon, CheckIcon, AddIcon, LocalOfferIcon } from '../common/Icons';
+import { CloseIcon, CheckIcon, AddIcon, LocalOfferIcon, ExpandMoreIcon } from '../common/Icons';
+import { confirmAction } from '../common/AppDialogs';
 
 const FESTIVAL_PALETTE = [
   { name: 'Crimson Red', hex: '#e05252' },
@@ -104,7 +105,7 @@ export default function FlagManagerModal({
       await api.put(`/settings/flags/${flag.id}`, { color });
       notify(`Flag "${flag.label}" color updated.`);
     } catch (err) {
-      console.error('Failed to update flag color:', err);
+      console.error('Failed to update flag color: ', err);
       notify('Failed to update color.', 'error');
     }
   };
@@ -146,7 +147,7 @@ export default function FlagManagerModal({
   };
 
   const handleDeleteFlag = async (flag) => {
-    if (!window.confirm(`Are you sure you want to delete the flag "${flag.label}"?`)) return;
+    if (!await confirmAction(`Are you sure you want to delete the flag "${flag.label}"?`)) return;
 
     try {
       await api.delete(`/settings/flags/${flag.id}`);
@@ -287,7 +288,6 @@ export default function FlagManagerModal({
                   >
                     {/* Left Meta: Drag Handle, Name & Clickable Badge (Option A) */}
                     <div className="fc-flag-left-meta" style={{ minWidth: '260px', position: 'relative', display: 'flex', alignItems: 'center', gap: '12px', overflow: 'visible' }}>
-                      <span className="fc-drag-handle">⠿</span>
                       <span
                         className="fc-flag-label-text"
                         style={{
@@ -324,7 +324,7 @@ export default function FlagManagerModal({
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: flag.color, boxShadow: `0 0 0 2px ${flag.color}30` }} />
                           <span>{flag.label}</span>
                           {!isActive && <span style={{ fontSize: '9px', opacity: 0.7 }}>(Inactive)</span>}
-                          <span style={{ fontSize: '9px', opacity: 0.5 }}>▾</span>
+                          <ExpandMoreIcon size={12} style={{ opacity: 0.6 }} />
                         </button>
 
                         {/* Modern Palette Swatch Grid Popover */}

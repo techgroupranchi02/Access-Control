@@ -246,6 +246,29 @@ const MODULES_SPECS = [
     }
   },
   {
+    // Discount and Waiver: festival coupons for film submissions (core: on for every festival).
+    // Coupons live in the Freecomers tables film_festivals_discounts* (Laravel migrations own them).
+    module_key: 'discounts',
+    type: 'core',
+    label: 'Discount & Waiver',
+    description: 'Coupons for film submissions: discounts, free entries and their uses',
+    route: '/discounts',
+    icon: 'tag',
+    display_order: 17,
+    pages: [
+      { page_key: 'discounts_hub', label: 'Discount & Waiver', route: '/discounts', display_order: 1 }
+    ],
+    permissions: [
+      { key: 'discount:view', label: 'View Coupons', description: 'See the festival\'s coupons and who used them.' },
+      { key: 'discount:manage', label: 'Manage Coupons', description: 'Create, edit, pause, archive and delete coupons.' }
+    ],
+    groupAccess: {
+      admin: ['discount:view', 'discount:manage'],
+      jury: [],
+      volunteer: []
+    }
+  },
+  {
     module_key: 'settings',
     type: 'core',
     label: 'Settings',
@@ -364,6 +387,30 @@ const MODULES_SPECS = [
         'registration:create',
         'registration:issue_badge'
       ]
+    }
+  },
+  {
+    // Add-on (2026-11-30): edition-over-edition growth and submission season insights.
+    // The page shows demo data for now (frontend core/data/demoAnalytics.js). Festivals that already have modules
+    // configured start with it switched off (step 8 leaves them alone); admins switch it on in the SaaS console.
+    module_key: 'analytics',
+    type: 'addon',
+    label: 'Analytics',
+    description: 'Growth insights against the last edition and submission season trends',
+    route: '/analytics',
+    icon: 'bar-chart-2',
+    display_order: 16,
+    pages: [
+      { page_key: 'analytics_insights', label: 'Analytics', route: '/analytics', display_order: 1 }
+    ],
+    permissions: [
+      { key: 'analytics:view', label: 'View Analytics', description: 'Open Analytics: growth insights, category insights and the submissions trend.' },
+      { key: 'analytics:export', label: 'Export Analytics Reports', description: 'Download Analytics as CSV or print it as a PDF report.' }
+    ],
+    groupAccess: {
+      admin: ['analytics:view', 'analytics:export'],
+      jury: [],
+      volunteer: []
     }
   }
 ];

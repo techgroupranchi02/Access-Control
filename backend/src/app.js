@@ -31,6 +31,7 @@ const {
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
+  discountsRouter,
 } = require('./core/routes/modules.routes');
 const {
   audienceRouter,
@@ -104,6 +105,7 @@ app.use('/api/guests', guestsRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/sponsors', sponsorsRouter);
 app.use('/api/payouts', payoutsRouter);
+app.use('/api/discounts', discountsRouter);
 app.use('/api/settings', settingsRouter);
 
 // Audience Add-on Module Routes

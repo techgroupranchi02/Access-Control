@@ -14,6 +14,8 @@ import {
   CheckCircleIcon,
   CloseIcon,
 } from '../components/common/Icons';
+import RevenueByTier from '../components/payouts/RevenueByTier';
+import { notify } from '../components/common/AppDialogs';
 
 // Crisp SVG Icons matching FestEase / Material Icons
 function BankIcon({ size = 18, style = {} }) {
@@ -178,6 +180,19 @@ function InfoIcon({ size = 13, style = {} }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0, ...style }}>
       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
     </svg>
+  );
+}
+
+/** Coupon line under a payout's fee (Discount and Waiver): "Coupon CODE −₹X of ₹Y". */
+function CouponNote({ row }) {
+  const discount = Number(row.discount_amount || 0);
+  if (discount <= 0) return null;
+  const original = Number(row.original_fee_amount ?? (Number(row.base_fee_amount || 0) + discount));
+  const fmt = (n) => n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  return (
+    <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--fc-text-muted)', marginTop: '2px' }}>
+      Coupon{row.coupon_code ? ` ${row.coupon_code}` : ''} −₹{fmt(discount)} of ₹{fmt(original)}
+    </div>
   );
 }
 
@@ -352,7 +367,7 @@ export default function PaymentsPage() {
       setTimeout(() => window.URL.revokeObjectURL(url), 5000);
     } catch (e) {
       console.error('CSV Export error:', e);
-      alert('Failed to export CSV.');
+      notify('Failed to export CSV.');
     }
   };
 
@@ -378,7 +393,7 @@ export default function PaymentsPage() {
       setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (err) {
       console.error('Tax invoice download error:', err);
-      alert('Failed to download tax invoice PDF.');
+      notify('Failed to download tax invoice PDF.');
     } finally {
       setDownloadingId(null);
     }
@@ -395,69 +410,17 @@ export default function PaymentsPage() {
     return items;
   }, [ledger, sortBy]);
 
-  const festivalName = currentFestival?.name || currentFestival?.title || 'Festival';
   const hasBank = Boolean(bankInfo && (bankInfo.bank_name || bankInfo.account_number_masked));
   const bankName = bankInfo?.bank_name || 'Bank account';
   const maskedAcc = bankInfo?.account_number_masked || '';
 
   return (
     <div className="animate-fade-in" style={{ width: '100%', padding: '0 0 32px 0' }}>
-      {/* ── Page Header ────────────────────────────────────────────── */}
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px 0', color: 'var(--fc-text-main, #0f172a)' }}>
+      {/* ── Page Header: title + settlement account ─────────────────── */}
+      <div style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+        <h1 style={{ fontSize: '24px', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
           Payouts
         </h1>
-        <p style={{ margin: 0, fontSize: '14px', color: 'var(--fc-text-muted, #64748b)' }}>
-          Manage your festival finances and payout settlements efficiently.
-        </p>
-      </div>
-
-      {/* ── Festival & Bank Settlement Banner Card ──────────────────── */}
-      <div
-        className="fc-pay-banner"
-        style={{
-          border: '1px solid var(--fc-border, #e2e8f0)',
-          borderRadius: '16px',
-          background: 'var(--fc-surface-card, #ffffff)',
-          padding: '16px 24px',
-          marginBottom: '20px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div
-            style={{
-              width: '46px',
-              height: '46px',
-              borderRadius: '50%',
-              background: 'var(--fc-brand)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '18px',
-              flexShrink: 0,
-              boxShadow: '0 2px 8px rgba(168, 47, 47, 0.35)',
-            }}
-          >
-            {festivalName.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--fc-text-main, #0f172a)', lineHeight: 1.25 }}>
-              {festivalName}
-            </div>
-            <div style={{ fontSize: '13px', color: 'var(--fc-text-muted, #64748b)', fontWeight: 500, marginTop: '2px' }}>
-              Festival Dashboard • Payouts & Settlement Ledger
-            </div>
-          </div>
-        </div>
-
         {hasBank && (
           <button
             type="button"
@@ -502,9 +465,6 @@ export default function PaymentsPage() {
             </div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--fc-text-main, #0f172a)', margin: '4px 0' }}>
               {Number(kpis.total_submissions || 0).toLocaleString()}
-            </div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--fc-success-text)' }}>
-              100% Completed
             </div>
           </div>
           <div
@@ -654,6 +614,9 @@ export default function PaymentsPage() {
         </div>
       </div>
 
+      {/* ── Revenue by deadline tier (real payments; moved here from Analytics) ── */}
+      <RevenueByTier grossRevenue={kpis.gross_revenue} />
+
       {/* ── Centered Tabs Bar ───────────────────────────────────────── */}
       <div className="fc-pay-tabs-wrap" style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px', width: '100%' }}>
         <div
@@ -720,21 +683,6 @@ export default function PaymentsPage() {
             }}
           >
             <span>Refunded ({kpis.refunded_count || 0})</span>
-            {Number(kpis.refunded_count || 0) > 0 && (
-              <span
-                style={{
-                  background: 'var(--fc-danger-bg)',
-                  color: 'var(--fc-danger-text)',
-                  border: 'none',
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  borderRadius: '4px',
-                  padding: '1px 6px',
-                }}
-              >
-                Reversed
-              </span>
-            )}
           </button>
         </div>
       </div>
@@ -763,24 +711,6 @@ export default function PaymentsPage() {
             gap: '16px',
           }}
         >
-          {/* Section Title */}
-          <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 2px 0', color: 'var(--fc-text-main, #0f172a)' }}>
-              {tabIndex === 0
-                ? 'Settled Submissions & Payouts'
-                : tabIndex === 1
-                ? 'Pending Submission Transfers'
-                : 'Refunded Submissions & Transfer Reversals'}
-            </h3>
-            <div style={{ fontSize: '13px', color: 'var(--fc-text-muted, #64748b)' }}>
-              {tabIndex === 0
-                ? `Total Settled Payouts: ₹${Number(kpis.net_settled_to_bank || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
-                : tabIndex === 1
-                ? `Total Pending Amount: ₹${Number(kpis.pending_amount !== undefined ? kpis.pending_amount : (kpis.gross_revenue || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
-                : `Total Refunded: ₹${Number(kpis.total_refunded_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Route Net Reversed: ₹${Number(kpis.total_reversed_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })})`}
-            </div>
-          </div>
-
           {/* Controls: Search, Sort, CSV Export, View Toggle (one row, right-aligned; wraps only on narrow screens) */}
           <div className="fc-pay-controls" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', justifyContent: 'flex-end', flex: '1 1 auto' }}>
             {/* Search Input */}
@@ -940,7 +870,7 @@ export default function PaymentsPage() {
                   </th>
                   <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '12px', color: 'var(--fc-text-muted, #64748b)' }}>
                     Deductions
-                    <span title="6% ffesti Plus Fee + Razorpay Route fee & taxes" style={{ marginLeft: '4px', cursor: 'pointer', verticalAlign: 'middle' }}>
+                    <span title="Platform fee + payment transfer fee and taxes" style={{ marginLeft: '4px', cursor: 'pointer', verticalAlign: 'middle' }}>
                       <InfoIcon size={12} style={{ color: 'var(--fc-text-muted, #94a3b8)' }} />
                     </span>
                   </th>
@@ -951,8 +881,8 @@ export default function PaymentsPage() {
                     </span>
                   </th>
                   <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '12px', color: 'var(--fc-text-muted, #64748b)' }}>
-                    {tabIndex === 2 ? 'Route & Reversal IDs' : 'Transfer ID'}
-                    <span title="Razorpay Route settlement & transfer references" style={{ marginLeft: '4px', cursor: 'pointer', verticalAlign: 'middle' }}>
+                    {tabIndex === 2 ? 'Transfer / reversal ID' : 'Transfer ID'}
+                    <span title="Payment transfer references" style={{ marginLeft: '4px', cursor: 'help', verticalAlign: 'middle' }}>
                       <InfoIcon size={12} style={{ color: 'var(--fc-text-muted, #94a3b8)' }} />
                     </span>
                   </th>
@@ -964,17 +894,13 @@ export default function PaymentsPage() {
               <tbody>
                 {sortedLedger.map((row, idx) => {
                   const fee = Number(row.base_fee_amount || 0);
-                  const platformFee = row.commission_amount !== undefined && row.commission_amount !== null
-                    ? Number(row.commission_amount)
-                    : Number((fee * 0.06).toFixed(2));
+                  const platformFee = Number(row.commission_amount || 0);
                   const routeFee = Number(row.route_fee_amount || 0);
                   const routeGst = Number(row.route_gst_amount || 0);
-                  const routeTotal = (row.route_fee_amount !== undefined && row.route_gst_amount !== undefined)
-                    ? Number((routeFee + routeGst).toFixed(2))
-                    : Number(((fee - platformFee) * 0.0025 * 1.18).toFixed(2));
+                  const routeTotal = Number((routeFee + routeGst).toFixed(2));
                   const deductions = Number(row.total_deductions || (platformFee + routeTotal));
                   const netPayout = Number(row.net_settled_amount || (fee - deductions));
-                  const transferId = row.razorpay_transfer_id || row.razorpay_payment_id || 'trf_TR12345678';
+                  const transferId = row.razorpay_transfer_id || row.razorpay_payment_id || null;
                   const isRefunded = row.settlement_status === 'refunded';
 
                   return (
@@ -984,7 +910,7 @@ export default function PaymentsPage() {
                       style={{
                         borderBottom: '1px solid var(--fc-border-subtle)',
                         background: isRefunded
-                          ? ('rgba(254, 242, 242, 0.5)')
+                          ? ('var(--fc-danger-bg)')
                           : 'inherit',
                       }}
                     >
@@ -1015,15 +941,16 @@ export default function PaymentsPage() {
                             display: 'inline-block',
                           }}
                         >
-                          {row.category_name || 'Short Film'}
+                          {row.category_name || '—'}
                         </span>
                       </td>
                       <td className="fc-pd-fee" data-label="Submission fee" style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--fc-text-main, #0f172a)', fontSize: '13px' }}>
                         ₹{fee.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        <CouponNote row={row} />
                       </td>
                       <td className="fc-pd-ded" data-label="Deductions" style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--fc-danger-text)', fontSize: '13px' }}>
                         <span
-                          title={`ffesti Plus Platform Fee (6%): ₹${platformFee.toFixed(2)} | Route Transfer Fee (0.25%) + GST: ₹${routeTotal.toFixed(2)}`}
+                          title={`Platform fee: ₹${platformFee.toFixed(2)} | Transfer fee + GST: ₹${routeTotal.toFixed(2)}`}
                           style={{ cursor: 'pointer', textDecoration: 'underline dotted' }}
                         >
                           -₹{deductions.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -1039,13 +966,15 @@ export default function PaymentsPage() {
                               -₹{netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Reversed)
                             </span>
                           </div>
+                        ) : row.settlement_status === 'not_applicable' ? (
+                          <span style={{ color: 'var(--fc-text-muted)' }} title="Nothing to transfer: a free entry">No payout</span>
                         ) : (
                           <span style={{ color: 'var(--fc-success-text)' }}>
                             ₹{netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </span>
                         )}
                       </td>
-                      <td className="fc-pd-trf" data-label={tabIndex === 2 ? 'Route & reversal IDs' : 'Transfer ID'} style={{ padding: '14px 16px' }}>
+                      <td className="fc-pd-trf" data-label={tabIndex === 2 ? 'Transfer / reversal ID' : 'Transfer ID'} style={{ padding: '14px 16px' }}>
                         <span
                           style={{
                             color: 'var(--fc-info-text)',
@@ -1059,11 +988,11 @@ export default function PaymentsPage() {
                             display: 'inline-block',
                           }}
                         >
-                          {transferId}
+                          {transferId || 'Not transferred yet'}
                         </span>
                         {isRefunded && row.reverse_transfer_id && (
                           <div style={{ color: 'var(--fc-danger-text)', fontWeight: 700, fontSize: '11px', fontFamily: 'monospace', marginTop: '4px' }}>
-                            ↺ Reversal: {row.reverse_transfer_id}
+                            Reversal: {row.reverse_transfer_id}
                           </div>
                         )}
                       </td>
@@ -1112,17 +1041,13 @@ export default function PaymentsPage() {
           <div className="fc-pay-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
             {sortedLedger.map((row, idx) => {
               const fee = Number(row.base_fee_amount || 0);
-              const platformFee = row.commission_amount !== undefined && row.commission_amount !== null
-                ? Number(row.commission_amount)
-                : Number((fee * 0.06).toFixed(2));
+              const platformFee = Number(row.commission_amount || 0);
               const routeFee = Number(row.route_fee_amount || 0);
               const routeGst = Number(row.route_gst_amount || 0);
-              const routeTotal = (row.route_fee_amount !== undefined && row.route_gst_amount !== undefined)
-                ? Number((routeFee + routeGst).toFixed(2))
-                : Number(((fee - platformFee) * 0.0025 * 1.18).toFixed(2));
+              const routeTotal = Number((routeFee + routeGst).toFixed(2));
               const deductions = Number(row.total_deductions || (platformFee + routeTotal));
               const netPayout = Number(row.net_settled_amount || (fee - deductions));
-              const transferId = row.razorpay_transfer_id || row.razorpay_payment_id || 'trf_TR12345678';
+              const transferId = row.razorpay_transfer_id || row.razorpay_payment_id || null;
               const isRefunded = row.settlement_status === 'refunded';
 
               return (
@@ -1157,7 +1082,7 @@ export default function PaymentsPage() {
                           padding: '3px 8px',
                         }}
                       >
-                        {row.category_name || 'Short Film'}
+                        {row.category_name || '—'}
                       </span>
                       <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--fc-text-muted, #94a3b8)' }}>
                         #{(page - 1) * perPage + idx + 1}
@@ -1187,8 +1112,9 @@ export default function PaymentsPage() {
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <span style={{ color: 'var(--fc-text-muted, #64748b)' }}>Submission Fee</span>
-                        <span style={{ fontWeight: 700, color: 'var(--fc-text-main, #0f172a)' }}>
+                        <span style={{ fontWeight: 700, color: 'var(--fc-text-main, #0f172a)', textAlign: 'right' }}>
                           ₹{fee.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          <CouponNote row={row} />
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
@@ -1202,7 +1128,7 @@ export default function PaymentsPage() {
                           {isRefunded ? 'Net Reversed' : 'Net Payout'}
                         </span>
                         <span style={{ fontWeight: 800, color: isRefunded ? ('var(--fc-danger-text)') : ('var(--fc-success-text)') }}>
-                          ₹{netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          {row.settlement_status === 'not_applicable' && !isRefunded ? 'No payout' : `₹${netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
                         </span>
                       </div>
                     </div>
@@ -1223,7 +1149,7 @@ export default function PaymentsPage() {
                           border: '1px solid var(--fc-info-border)',
                         }}
                       >
-                        {transferId}
+                        {transferId || 'Not transferred yet'}
                       </span>
                     </div>
 

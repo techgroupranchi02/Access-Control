@@ -4,6 +4,7 @@
  */
 
 import axios from 'axios';
+import { isDemoRequest, demoAdapter } from '../demo/submissions';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -25,6 +26,10 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('authToken');
   if (token) {
     config.headers['Authorization'] = `Bearer ${token}`;
+  }
+  // Demo festivals (ADR 0011): Submissions / Reviews / Flags calls are answered in the browser, never the database
+  if (isDemoRequest(config)) {
+    config.adapter = demoAdapter;
   }
   return config;
 });

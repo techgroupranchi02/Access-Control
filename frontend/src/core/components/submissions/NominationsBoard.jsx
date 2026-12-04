@@ -12,6 +12,7 @@ import {
   SearchIcon,
   CloseIcon,
   AddIcon, InfoIcon } from '../common/Icons';
+import { notify, confirmAction } from '../common/AppDialogs';
 
 export default function NominationsBoard({ 
   stage, 
@@ -209,24 +210,24 @@ export default function NominationsBoard({
       console.error('Failed to toggle nomination:', err);
       // Revert on error
       fetchData();
-      alert('Failed to update nomination. Please try again.');
+      notify('Failed to update nomination. Please try again.');
     }
   };
 
   // Advance to Next Stage (Jury / Voting)
   const handleContinueToJury = async () => {
     if (films.length === 0) {
-      alert(`There are no films currently in the ${stageName} stage. Please advance films from the ${prevStageName} stage first.`);
+      notify(`There are no films currently in the ${stageName} stage. Please advance films from the ${prevStageName} stage first.`);
       return;
     }
 
     const totalNominations = nominations.length;
     if (totalNominations === 0) {
-      if (!window.confirm(`No films have been nominated for any award categories yet. Do you still want to continue to the ${nextStageName} stage?`)) {
+      if (!await confirmAction(`No films have been nominated for any award categories yet. Do you still want to continue to the ${nextStageName} stage?`)) {
         return;
       }
     } else {
-      if (!window.confirm(`Ready to continue to ${nextStageName}? All ${distinctNominatedFilmsCount} film(s) with active nominations will be advanced to the next stage.`)) {
+      if (!await confirmAction(`Ready to continue to ${nextStageName}? All ${distinctNominatedFilmsCount} film(s) with active nominations will be advanced to the next stage.`)) {
         return;
       }
     }
@@ -246,7 +247,7 @@ export default function NominationsBoard({
       }
     } catch (err) {
       console.error('Failed to advance nominations to jury:', err);
-      alert(err.response?.data?.error || `Failed to advance films to ${nextStageName}.`);
+      notify(err.response?.data?.error || `Failed to advance films to ${nextStageName}.`);
     } finally {
       setAdvancingLoading(false);
     }
@@ -274,7 +275,7 @@ export default function NominationsBoard({
             {stageName} &amp; Award Categories
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--fc-text-secondary, #64748b)', margin: 0, lineHeight: 1.5 }}>
-            Nominate films selected in the <span className="fc-nom-stage-pill">{prevStageName}</span> stage and advanced here across configured awards. Each film appears once, and can be nominated for multiple awards.
+            A film can be nominated for more than one award.
           </p>
         </div>
 
@@ -328,7 +329,7 @@ export default function NominationsBoard({
           background: 'var(--fc-surface-subtle, rgba(0, 0, 0, 0.02))',
           marginBottom: '24px'
         }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px', color: 'var(--fc-brand, #e11d48)' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px', color: 'var(--fc-brand-text)' }}>
             <TrophyIcon size={28} />
           </div>
           <div style={{ fontWeight: 700, color: 'var(--fc-text-main, #1e293b)', fontSize: '14.5px', marginBottom: '4px' }}>
@@ -387,7 +388,7 @@ export default function NominationsBoard({
 
               {/* Status summary */}
               <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--fc-brand)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--fc-brand-text)' }}>
                   {distinctNominatedFilmsCount} of {films.length}
                 </span>
                 <span>films nominated</span>
@@ -499,7 +500,7 @@ export default function NominationsBoard({
                               {film.title}
                             </div>
                             <div style={{ fontSize: '11px', color: 'var(--fc-text-muted, #64748b)', marginTop: '2px' }}>
-                              Dir. {film.director || 'Filmmaker'}
+                              Dir. {film.director || '—'}
                               {film.country ? ` · ${film.country}` : ''}
                               {film.runtime ? ` · ${film.runtime}m` : ''}
                             </div>
@@ -508,19 +509,19 @@ export default function NominationsBoard({
                           {/* Genre / Submission Category */}
                           <td className="st-half-a" data-label="Category">
                             <span className="fc-category-pill">
-                              {film.category || 'General'}
+                              {film.category || '—'}
                             </span>
                           </td>
 
                           {/* Stage */}
-                          <td className="st-half-b" data-label="Round score">
+                          <td className="st-half-b" data-label="Stage">
                             <span className="fc-status-pill status-jury-voting">
                               {film.current_stage_name || film.status || stageName}
                             </span>
                           </td>
 
                           {/* Round Score */}
-                          <td className="st-body" data-label="Stage" style={{ textAlign: 'center' }}>
+                          <td className="st-body" data-label="Round score" style={{ textAlign: 'center' }}>
                             {film.rating && film.rating !== 'Unrated' ? (
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                 <StarIcon size={13} style={{ color: 'var(--fc-warning-text)' }} />
@@ -620,7 +621,7 @@ export default function NominationsBoard({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: 'var(--fc-brand, #e11d48)'
+                      color: 'var(--fc-brand-text)'
                     }}>
                       <TrophyIcon size={16} />
                     </div>
@@ -734,7 +735,7 @@ export default function NominationsBoard({
             <div className="fc-nom-portal-header">
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--fc-text-main, #1e293b)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <TrophyIcon size={13} style={{ color: 'var(--fc-brand, #e11d48)' }} />
+                  <TrophyIcon size={13} style={{ color: 'var(--fc-brand-text)' }} />
                   <span>Nominate for Award</span>
                 </div>
                 <div 

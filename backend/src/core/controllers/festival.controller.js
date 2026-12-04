@@ -4,6 +4,7 @@
  */
 
 const festivalService = require('../services/edition.service');
+const env = require('../../config/environment');
 
 /**
  * GET /api/festivals
@@ -52,6 +53,13 @@ async function getConfig(req, res) {
     res.json({
       event: festival,
       modules,
+      // Demo data for presentations, per festival (ADR 0011): Submissions films, the Dashboard overview, and the
+      // demo pages (Schedule, Tasks Board, Sponsors, Guests, Communications, Discovery, Analytics)
+      demo: {
+        submissions: env.demoSubmissionsEventIds.includes(festivalId),
+        dashboard: env.demoDashboardEventIds.includes(festivalId),
+        pages: env.demoPagesEventIds.includes(festivalId),
+      },
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch festival config.' });

@@ -23,6 +23,7 @@ import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
 import {
   DashboardIcon,
+  InsightsIcon,
   MovieIcon,
   PeopleIcon,
   SettingsIcon,
@@ -40,7 +41,7 @@ import {
   HowToVoteIcon,
   TrophyIcon,
   OpenInNewIcon,
-  AddIcon, CloseIcon, BadgeIcon } from './common/Icons';
+  AddIcon, CloseIcon, BadgeIcon, ExpandMoreIcon } from './common/Icons';
 
 function ChevronIcon({ isOpen }) {
   return (
@@ -55,6 +56,16 @@ function ChevronIcon({ isOpen }) {
     >
       <polyline points="9 18 15 12 9 6" />
     </svg>
+  );
+}
+
+/** Up/down chevrons: this row opens a picker. */
+function UnfoldIcon() {
+  return (
+    <span className="fc-festival-row-chevron" aria-hidden="true">
+      <ExpandMoreIcon size={16} style={{ transform: 'rotate(180deg)', marginBottom: '-7px' }} />
+      <ExpandMoreIcon size={16} />
+    </span>
   );
 }
 
@@ -180,12 +191,14 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
     'payouts.manage', 'payouts:manage'
   ]));
 
+  const canAccessDiscounts = isModuleEnabled('discounts') && (isAdminUser || canAny(['discount.view', 'discount:view', 'discount.manage', 'discount:manage']));
+
   const canAccessTeam = (isModuleEnabled('team') || isModuleEnabled('team_management')) && (isAdminUser || canAny(['team.view', 'team:view', 'team.manage', 'team:manage']));
   const canManageTeam = isAdminUser || canAny(['team.manage', 'team:manage', 'settings.manage', 'settings:manage']);
 
   const canAccessSettings = (isModuleEnabled('settings') || isModuleEnabled('edition_settings')) && (isAdminUser || canAny(['settings.view', 'settings:view', 'settings.manage', 'settings:manage']));
 
-  const hasAnyCoreModules = canAccessDashboard || canAccessSubmissions || canAccessDiscovery || canAccessPayouts || canAccessTeam;
+  const hasAnyCoreModules = canAccessDashboard || canAccessSubmissions || canAccessDiscovery || canAccessPayouts || canAccessDiscounts || canAccessTeam;
 
   // ── Add-On Modules Permission & Feature Checks ──
   const isTasksModEnabled = isModuleEnabled('tasks') || isModuleEnabled('schedule') || isModuleEnabled('calendar');
@@ -216,18 +229,20 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
   const canAccessLaurel = isMarketingModEnabled && (isAdminUser || canAny(['marketing.view', 'marketing:view', 'marketing.manage', 'marketing:manage']));
   const canAccessMarketing = canAccessMarketingButtons || canAccessLaurel;
 
-  const hasAnyAddonModules = canAccessTasks || canAccessSponsors || canAccessComms || canAccessGuests || canAccessAudience || canAccessMarketing;
+  const canAccessAnalytics = isModuleEnabled('analytics') && (isAdminUser || canAny(['analytics.view', 'analytics:view']));
+
+  const hasAnyAddonModules = canAccessTasks || canAccessSponsors || canAccessComms || canAccessGuests || canAccessAudience || canAccessMarketing || canAccessAnalytics;
 
 
 
   const getInitials = (name) => {
-    if (!name) return 'SH';
+    if (!name) return '?';
     const parts = name.trim().split(/\s+/);
     if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
     return name.slice(0, 2).toUpperCase();
   };
 
-  const displayName = user?.name || user?.email?.split('@')[0] || 'SHASHANK';
+  const displayName = user?.name || user?.email?.split('@')[0] || 'Signed in';
   const isFestivalOwner = Boolean(
     currentFestival?.is_owner ||
     (currentFestival?.user_id && (user?.id === currentFestival?.user_id || user?.userIds?.includes(currentFestival?.user_id)))
@@ -240,8 +255,44 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
         ? 'Volunteer · Operations'
         : (currentFestival?.role_label || 'Admin · Team Member');
 
+  // Hover/focus names for the sidebar, drawn in the theme's colours (browser title tooltips follow the OS theme).
+  // Shown for every item when the sidebar is collapsed, and for icon-only buttons (data-nav-tip-always) always.
+  const [navTip, setNavTip] = useState(null);
+  const showNavTip = (e) => {
+    const el = e.target.closest ? e.target.closest('[data-nav-tip]') : null;
+    if (!el || isMobileOpen || !e.currentTarget.contains(el) || (!effectivelyCollapsed && !el.hasAttribute('data-nav-tip-always'))) {
+      setNavTip(null);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const text = el.getAttribute('data-nav-tip');
+    if (effectivelyCollapsed) {
+      // Beside the rail
+      setNavTip({ text, place: 'right', top: r.top + r.height / 2, left: e.currentTarget.getBoundingClientRect().right + 8 });
+    } else {
+      // Icon buttons in the open sidebar: centred above (below near the top), so the tip never covers a neighbour
+      const below = r.top < 80;
+      setNavTip({ text, place: below ? 'below' : 'above', top: below ? r.bottom + 8 : r.top - 8, left: r.left + r.width / 2 });
+    }
+  };
+  const hideNavTip = () => setNavTip(null);
+
+  const canSwitchFestival = Boolean(festivals && festivals.length > 1 && openFestivalModal);
+  const switchFestival = () => {
+    if (onCloseMobile) onCloseMobile();
+    openFestivalModal();
+  };
+  const festivalStatus = isSaasEnabled ? 'Live · Accepting submissions' : 'SaaS inactive · Central managed';
+
   return (
-    <aside className={`fc-sidebar ${effectivelyCollapsed ? 'is-collapsed' : ''} ${isMobileOpen ? 'is-mobile-open' : ''}`}>
+    <aside
+      className={`fc-sidebar ${effectivelyCollapsed ? 'is-collapsed' : ''} ${isMobileOpen ? 'is-mobile-open' : ''}`}
+      onMouseOver={showNavTip}
+      onFocus={showNavTip}
+      onMouseLeave={hideNavTip}
+      onBlur={hideNavTip}
+      onScroll={hideNavTip}
+    >
       {/* Brand Header */}
       <div className="fc-sidebar-header">
         <div className="fc-sidebar-brand-lockup">
@@ -249,7 +300,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
             src="/ffesti-plus-logo.png"
             alt="ffesti Plus"
             className="fc-sidebar-logo-img"
-            title={effectivelyCollapsed ? "ffesti Plus" : undefined}
+            data-nav-tip="ffesti Plus"
           />
           {!effectivelyCollapsed && (
             <div className="fc-brand">
@@ -266,7 +317,6 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               type="button"
               className="fc-sidebar-mobile-close-btn"
               onClick={onCloseMobile}
-              title="Close menu"
               aria-label="Close menu"
             >
               <CloseIcon size={16} />
@@ -280,79 +330,47 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               e.stopPropagation();
               toggleCollapse();
             }}
-            title={effectivelyCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-nav-tip={effectivelyCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-nav-tip-always
             aria-label={effectivelyCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {effectivelyCollapsed ? '›' : '‹'}
+            <ExpandMoreIcon size={16} style={{ transform: effectivelyCollapsed ? 'rotate(-90deg)' : 'rotate(90deg)' }} />
           </button>
         </div>
       </div>
 
-      {/* Festival Edition Card */}
+      {/* Festival: a compact row (name, edition · status); the whole row opens the festival switcher */}
       <div
-        className="fc-festival-card"
-        style={festivals && festivals.length > 1 ? { cursor: 'pointer', transition: 'border-color 0.15s ease' } : {}}
-        onClick={() => {
-          if (festivals && festivals.length > 1 && openFestivalModal) {
-            if (onCloseMobile) onCloseMobile();
-            openFestivalModal();
-          }
-        }}
-        title={effectivelyCollapsed
-          ? `${[currentFestival?.name, currentFestival?.edition].filter(Boolean).join(' · ')}${festivals?.length > 1 ? ' (Click to switch)' : ''}`
-          : (festivals && festivals.length > 1 ? "Click to switch festival" : undefined)}
+        className={effectivelyCollapsed ? 'fc-festival-card' : 'fc-festival-row'}
+        {...(canSwitchFestival ? { role: 'button', tabIndex: 0, 'aria-label': `Switch festival. Current: ${currentFestival?.name || 'none selected'}` } : {})}
+        style={canSwitchFestival ? { cursor: 'pointer' } : undefined}
+        onClick={canSwitchFestival ? switchFestival : undefined}
+        onKeyDown={canSwitchFestival ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); switchFestival(); } } : undefined}
+        data-nav-tip={[currentFestival?.name, currentFestival?.edition, festivalStatus].filter(Boolean).join(' · ') + (canSwitchFestival ? ' (click to switch)' : '')}
       >
         {!effectivelyCollapsed ? (
           <>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-              <div className="fc-festival-name" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {currentFestival?.name || 'Indie Film Festival Bangalore'}
-              </div>
-              {festivals && festivals.length > 1 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onCloseMobile) onCloseMobile();
-                    if (openFestivalModal) openFestivalModal();
-                  }}
-                  style={{
-                    background: 'rgba(168, 47, 47, 0.08)',
-                    color: 'var(--fc-brand, #a82f2f)',
-                    border: '1px solid rgba(168, 47, 47, 0.22)',
-                    borderRadius: '5px',
-                    padding: '2px 7px',
-                    fontSize: '0.675rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    flexShrink: 0,
-                    lineHeight: 1.2
-                  }}
-                  title="Switch Festival"
-                >
-                  <span>⇄</span>
-                  <span>Switch</span>
-                </button>
-              )}
-            </div>
-            {/* events.edition; nothing shown when it isn't set (no made-up edition) */}
-            {currentFestival?.edition && (
-              <div className="fc-festival-edition">{currentFestival.edition}</div>
-            )}
-            <div className="fc-festival-status">
-              <span className="fc-status-dot" style={!isSaasEnabled ? { backgroundColor: 'var(--fc-danger)' } : {}}></span>
-              <span>{isSaasEnabled ? 'Live · Accepting submissions' : 'SaaS Inactive · Central Managed'}</span>
-            </div>
+            <span className="fc-status-dot" style={!isSaasEnabled ? { backgroundColor: 'var(--fc-danger)' } : undefined} />
+            <span className="fc-festival-row-text">
+              <span className="fc-festival-row-name">{currentFestival?.name || 'Select a festival'}</span>
+              <span className="fc-festival-row-meta">
+                {[currentFestival?.edition, isSaasEnabled ? 'Live' : 'SaaS inactive'].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+            {canSwitchFestival && <UnfoldIcon />}
+            {/* In-page tooltip in the theme's colours (the browser's title tooltip follows the OS theme, not FestiPlus's) */}
+            <span className="fc-festival-row-tip" aria-hidden="true">
+              <b>{currentFestival?.name || 'No festival selected'}</b>
+              <span>{[currentFestival?.edition, festivalStatus].filter(Boolean).join(' · ')}</span>
+              {canSwitchFestival && <small>Click to switch festival</small>}
+            </span>
           </>
         ) : (
           <div className="fc-festival-mini">
             <span className="fc-status-dot" style={!isSaasEnabled ? { backgroundColor: 'var(--fc-danger)' } : {}}></span>
             {/* events.edition is free text ("Edition 1 · 2026"): one short line per part so it fits the 68px rail */}
             {currentFestival?.edition && (
-              <span className="fc-festival-mini-tag" title={currentFestival.edition}>
+              <span className="fc-festival-mini-tag">
                 {currentFestival.edition
                   .replace(/Edition\s*/i, 'Ed. ')
                   .split(/\s*[·|,•–—]\s*/)
@@ -387,7 +405,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/dashboard"
-                  title="Dashboard"
+                  data-nav-tip="Dashboard"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <DashboardIcon size={17} style={{ marginRight: '8px' }} />
@@ -401,7 +419,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/submissions"
-                  title="Submissions"
+                  data-nav-tip="Submissions"
                   className={({ isActive }) => `fc-nav-item ${isActive || location.pathname.startsWith('/submissions') || location.pathname.startsWith('/review') ? 'active' : ''}`}
                 >
                   <MovieIcon size={17} style={{ marginRight: '8px' }} />
@@ -415,7 +433,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/discovery"
-                  title="Discovery"
+                  data-nav-tip="Discovery"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <SearchIcon size={17} style={{ marginRight: '8px' }} />
@@ -429,11 +447,25 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/payouts"
-                  title="Payouts"
+                  data-nav-tip="Payouts"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <LocalOfferIcon size={17} style={{ marginRight: '8px' }} />
                   <span>Payouts</span>
+                </NavLink>
+              </div>
+            )}
+
+            {/* Discount & Waiver (Core) */}
+            {canAccessDiscounts && (
+              <div className="fc-module-block">
+                <NavLink
+                  to="/discounts"
+                  data-nav-tip="Discount & Waiver"
+                  className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
+                >
+                  <ConfirmationNumberIcon size={17} style={{ marginRight: '8px' }} />
+                  <span>Discount &amp; Waiver</span>
                 </NavLink>
               </div>
             )}
@@ -443,7 +475,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/team"
-                  title="Team"
+                  data-nav-tip="Team"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <PeopleIcon size={17} style={{ marginRight: '8px' }} />
@@ -468,7 +500,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <button
                   type="button"
-                  title="Tasks & Schedule"
+                  data-nav-tip="Tasks & Schedule"
                   className={`fc-module-toggle ${isTasksActive ? 'is-active-module' : ''}`}
                   onClick={() => toggleModule('tasks')}
                   aria-expanded={openModules.tasks}
@@ -486,7 +518,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessTaskBoard && (
                       <NavLink
                         to="/tasks"
-                        title="Tasks Board"
+                        data-nav-tip="Tasks Board"
                         className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                       >
                         <ScheduleIcon size={15} style={{ marginRight: '8px' }} />
@@ -496,7 +528,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessSchedule && (
                       <NavLink
                         to="/schedule"
-                        title="Schedule"
+                        data-nav-tip="Schedule"
                         className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                       >
                         <TuneIcon size={15} style={{ marginRight: '8px' }} />
@@ -513,7 +545,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/sponsors"
-                  title="Sponsors"
+                  data-nav-tip="Sponsors"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <StarIcon size={17} style={{ marginRight: '8px' }} />
@@ -527,7 +559,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/chat"
-                  title="Communications"
+                  data-nav-tip="Communications"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <InboxIcon size={17} style={{ marginRight: '8px' }} />
@@ -541,11 +573,25 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <NavLink
                   to="/guests"
-                  title="Guests & Hospitality"
+                  data-nav-tip="Guests & Hospitality"
                   className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <PersonIcon size={17} style={{ marginRight: '8px' }} />
                   <span>Guests & Hospitality</span>
+                </NavLink>
+              </div>
+            )}
+
+            {/* Analytics */}
+            {canAccessAnalytics && (
+              <div className="fc-module-block">
+                <NavLink
+                  to="/analytics"
+                  data-nav-tip="Analytics"
+                  className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
+                >
+                  <InsightsIcon size={17} style={{ marginRight: '8px' }} />
+                  <span>Analytics</span>
                 </NavLink>
               </div>
             )}
@@ -560,7 +606,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                   <NavLink
                     to={audienceHomeRoute}
                     end
-                    title="Audience"
+                    data-nav-tip="Audience"
                     className={() => `fc-nav-item ${(canViewRoster && (currentPath === '/audience' || currentPath === '/registration')) ? 'active' : ''}`}
                     style={{ flex: 1, padding: '7px 10px', background: 'transparent', border: 'none', textDecoration: 'none', display: 'flex', alignItems: 'center' }}
                     onClick={() => {
@@ -569,12 +615,12 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                       }
                     }}
                   >
-                    <ConfirmationNumberIcon size={17} style={{ marginRight: '8px', color: 'var(--fc-brand, #a82f2f)' }} />
-                    <span className="fc-toggle-title" style={{ color: 'var(--fc-brand, #a82f2f)', fontWeight: 700 }}>Audience</span>
+                    <ConfirmationNumberIcon size={17} style={{ marginRight: '8px', color: 'var(--fc-brand-text)' }} />
+                    <span className="fc-toggle-title" style={{ color: 'var(--fc-brand-text)', fontWeight: 700 }}>Audience</span>
                   </NavLink>
                   <button
                     type="button"
-                    title="Toggle Submenu"
+                    aria-label="Show or hide the submenu"
                     className="fc-toggle-actions"
                     onClick={(e) => {
                       e.preventDefault();
@@ -592,7 +638,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessRegistration && (
                       <NavLink
                         to="/registration/add"
-                        title="Registration"
+                        data-nav-tip="Registration"
                         className={({ isActive }) => `fc-nav-item ${isActive || currentPath === '/registration/add' || currentPath.startsWith('/registration/assign-qr') || currentPath.startsWith('/registration/lost-badge') ? 'active' : ''}`}
                       >
                         <AddIcon size={15} style={{ marginRight: '8px' }} />
@@ -602,7 +648,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessAttendance && (
                       <NavLink
                         to="/attendance"
-                        title="Attendance"
+                        data-nav-tip="Attendance"
                         className={({ isActive }) => `fc-nav-item ${isActive || currentPath.startsWith('/attendance') ? 'active' : ''}`}
                       >
                         <QrCodeScannerIcon size={15} style={{ marginRight: '8px' }} />
@@ -612,7 +658,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessVoting && (
                       <NavLink
                         to="/voting"
-                        title="Voting"
+                        data-nav-tip="Voting"
                         className={({ isActive }) => `fc-nav-item ${isActive || currentPath.startsWith('/voting') ? 'active' : ''}`}
                       >
                         <HowToVoteIcon size={15} style={{ marginRight: '8px' }} />
@@ -629,7 +675,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
               <div className="fc-module-block">
                 <button
                   type="button"
-                  title="Marketing"
+                  data-nav-tip="Marketing"
                   className={`fc-module-toggle ${isMarketingActive ? 'is-active-module' : ''}`}
                   onClick={() => toggleModule('marketing')}
                   aria-expanded={openModules.marketing}
@@ -647,7 +693,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessMarketingButtons && (
                       <NavLink
                         to="/submission-buttons"
-                        title="Submission Buttons"
+                        data-nav-tip="Submission Buttons"
                         className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                       >
                         <OpenInNewIcon size={15} style={{ marginRight: '8px' }} />
@@ -657,7 +703,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                     {canAccessLaurel && (
                       <NavLink
                         to="/laurel"
-                        title="Laurel Studio"
+                        data-nav-tip="Laurel Studio"
                         className={({ isActive }) => `fc-nav-item ${isActive ? 'active' : ''}`}
                       >
                         <TrophyIcon size={15} style={{ marginRight: '8px' }} />
@@ -678,7 +724,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
             <div className="fc-module-block" style={{ marginTop: '4px' }}>
               <button
                 type="button"
-                title="Settings"
+                data-nav-tip="Settings"
                 className={`fc-module-toggle ${isSettingsActive ? 'is-active-module' : ''}`}
                 onClick={() => toggleModule('settings')}
                 aria-expanded={openModules.settings}
@@ -696,7 +742,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                   {canAccessSettings && (
                   <NavLink
                     to="/settings/review-stage"
-                    title="Review Stage"
+                    data-nav-tip="Review Stage"
                     className={({ isActive }) => `fc-nav-item ${isActive || currentPath.includes('/review-stage') || currentPath.includes('/review-state') ? 'active' : ''}`}
                   >
                     <TuneIcon size={15} style={{ marginRight: '8px' }} />
@@ -706,7 +752,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                   {canAccessAudienceSettings && (
                     <NavLink
                       to="/settings/audience"
-                      title="Audience"
+                      data-nav-tip="Audience"
                       className={({ isActive }) => `fc-nav-item ${isActive || currentPath.startsWith('/settings/audience') ? 'active' : ''}`}
                     >
                       <PeopleIcon size={15} style={{ marginRight: '8px' }} />
@@ -716,7 +762,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
                   {canManagePassTemplates && (
                     <NavLink
                       to="/settings/badges"
-                      title="Badges & Passes"
+                      data-nav-tip="Badges & Passes"
                       className={({ isActive }) => `fc-nav-item ${isActive || currentPath.startsWith('/settings/badges') ? 'active' : ''}`}
                     >
                       <BadgeIcon size={15} style={{ marginRight: '8px' }} />
@@ -731,7 +777,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
       </nav>
 
       {/* User Profile Footer */}
-      <div className="fc-user-footer" title={effectivelyCollapsed ? `${displayName} · ${displayRole}` : undefined}>
+      <div className="fc-user-footer" data-nav-tip={`${displayName} · ${displayRole}`}>
         <div className="fc-avatar" style={{ overflow: 'hidden', position: 'relative' }}>
           {user?.thumbnail_pic || user?.thumbnailPic || user?.thumbnail ? (
             <img
@@ -759,7 +805,8 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
         <button
           className="fc-theme-toggle"
           onClick={toggleTheme}
-          title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+          data-nav-tip={isDark ? "Switch to light theme" : "Switch to dark theme"}
+          data-nav-tip-always
           aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
         >
           {isDark ? <LightModeIcon size={18} /> : <DarkModeIcon size={18} />}
@@ -767,7 +814,8 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
         <button
           className="fc-logout-btn"
           onClick={logout}
-          title="Sign out / Logout"
+          data-nav-tip="Sign out"
+          data-nav-tip-always
           aria-label="Sign out"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -777,6 +825,9 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
           </svg>
         </button>
       </div>
+      {navTip && (
+        <div className={`fc-nav-tip is-${navTip.place}`} role="tooltip" style={{ top: navTip.top, left: navTip.left }}>{navTip.text}</div>
+      )}
     </aside>
   );
 }

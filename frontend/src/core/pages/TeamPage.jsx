@@ -32,10 +32,12 @@ import {
   MailIcon,
   WarningIcon,
   CheckCircleIcon,
-  TuneIcon
+  TuneIcon,
+  UndoIcon
 } from '../components/common/Icons';
 import PendingInvitations from '../components/team/PendingInvitations';
 import GroupConfig from '../components/team/GroupConfig';
+import { notify, confirmAction } from '../components/common/AppDialogs';
 
 const GROUP_FILTERS = ['All', 'Admin', 'Jury', 'Volunteer'];
 
@@ -101,7 +103,7 @@ const MODULE_ICON_MAP = {
 };
 
 const GROUP_DESCRIPTIONS = {
-  admin: 'Full Control — Festival Director & Control Tower governance',
+  admin: 'Full access',
   jury: 'Jury & Scoring — Screening reviews, scorecards and jury ballots',
   judge: 'Jury & Scoring — Screening reviews, scorecards and jury ballots',
   volunteer: 'Assigned Only — Shift operations, task execution and check-in',
@@ -130,7 +132,7 @@ function MultiGroupPicker({
       key: 'admin',
       label: 'Admin',
       type: 'standard',
-      desc: 'Festival Director & Control Tower governance (Full Access)',
+      desc: 'Full access to every module',
       permCount: catalog.reduce((acc, m) => acc + (m.permissions?.length || 0), 0)
     },
     {
@@ -194,7 +196,7 @@ function MultiGroupPicker({
     <div className="fc-multi-group-picker">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <label style={{ margin: 0, fontWeight: 700, fontSize: '0.85rem' }}>
-          Assigned Groups <span style={{ color: 'var(--fc-brand)', fontSize: '0.8rem' }}>({selectedGroupKeys.size} selected)</span>
+          Assigned Groups <span style={{ color: 'var(--fc-brand-text)', fontSize: '0.8rem' }}>({selectedGroupKeys.size} selected)</span>
         </label>
         <span style={{ fontSize: '0.72rem', color: 'var(--fc-text-muted)' }}>
           Select multiple groups to combine permissions
@@ -329,6 +331,7 @@ function PermissionsByModuleSection({
   readOnlyNote = null,
   sensitiveKeys = null,
   enabledModuleKeys = null,
+  bare = false, // just the module list: no heading, counter or read-only notice (member list preview)
 }) {
   const [filterMode, setFilterMode] = useState(defaultFilterMode || (readOnly ? 'granted' : 'all'));
   const domainGroups = useMemo(() => getDomainGroups(catalog), [catalog]);
@@ -396,6 +399,7 @@ function PermissionsByModuleSection({
 
   return (
     <div className="fc-perm-section">
+      {!bare && (
       <div className="fc-perm-section-header">
         <div className="fc-perm-title-row">
           <span className="fc-perm-section-title">Permissions Grouped by Module</span>
@@ -413,8 +417,9 @@ function PermissionsByModuleSection({
           ) : null}
         </div>
       </div>
+      )}
 
-      {readOnly && (
+      {readOnly && !bare && (
         <div className="fc-perm-readonly-banner">
           <LockIcon size={15} style={{ flexShrink: 0 }} />
           <div>
@@ -447,7 +452,7 @@ function PermissionsByModuleSection({
       )}
 
       {/* Toolbar with Actions (Search & filters removed in read-only mode, only Expand All and Collapse All) */}
-      <div className="fc-perm-toolbar" style={readOnly ? { justifyContent: 'flex-end' } : {}}>
+      <div className={`fc-perm-toolbar${bare ? ' is-bare' : ''}`} style={readOnly ? { justifyContent: 'flex-end' } : {}}>
         {!readOnly && (
           <div className="fc-perm-search-box">
             <SearchIcon size={14} style={{ color: 'var(--fc-text-muted)' }} />
@@ -473,7 +478,6 @@ function PermissionsByModuleSection({
             type="button"
             className="fc-btn-perm-tool"
             onClick={handleExpandAll}
-            title="Expand all module sections"
           >
             Expand All
           </button>
@@ -481,7 +485,6 @@ function PermissionsByModuleSection({
             type="button"
             className="fc-btn-perm-tool"
             onClick={handleCollapseAll}
-            title="Collapse all module sections"
           >
             Collapse All
           </button>
@@ -510,7 +513,7 @@ function PermissionsByModuleSection({
                   onClick={onResetDefaults}
                   title="Reset permissions to standard defaults"
                 >
-                  ↺ Defaults
+                  <UndoIcon size={12} /> Defaults
                 </button>
               )}
             </>
@@ -557,7 +560,7 @@ function PermissionsByModuleSection({
                       >
                         {isExpanded ? '−' : '+'}
                       </button>
-                      <span className="fc-perm-card-title">{group.label}</span>
+                      <span className="fc-perm-card-title">{String(group.label).replace(/[_:-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase())}</span>
                     </div>
                     <div className="fc-perm-card-meta-right">
                       <span className={`fc-perm-card-badge ${group.activeCount > 0 ? 'active' : ''}`}>
@@ -605,7 +608,7 @@ function PermissionsByModuleSection({
                             )}
                             <div className="fc-perm-tree-content">
                               <div className="fc-perm-tree-key-row">
-                                <span className="fc-perm-tree-key">{perm.key}</span>
+                                <span className="fc-perm-tree-key">{perm.label || perm.key}</span>
                                 {isChecked && (
                                   <span
                                     className={`fc-scope-badge fc-scope-${(
@@ -671,6 +674,17 @@ function PermissionsByModuleSection({
         )}
       </div>
     </div>
+  );
+}
+
+/** Individual / Organization account as an icon; the name shows on hover (and on focus when focusable). */
+function AccountTypeIcon({ type, focusable = false }) {
+  const org = type === 'organization';
+  const label = org ? 'Organization account' : 'Individual account';
+  return (
+    <span className={`fc-icon-tip fc-account-type-icon ${org ? 'org' : 'ind'}`} role="img" aria-label={label} data-tip={label} {...(focusable ? { tabIndex: 0 } : {})}>
+      {org ? <BusinessIcon size={14} /> : <PersonIcon size={14} />}
+    </span>
   );
 }
 
@@ -752,7 +766,7 @@ export default function TeamPage() {
   const isCustomGroupRoute = teamPath === '/team/groups/new' || Boolean(editingGroupId);
   const showCustomGroupModal = isCustomGroupRoute && isFestivalAdmin;
   const setShowCustomGroupModal = (open) => navigate(open ? '/team/groups/new' : '/team/groups');
-  const [addSelectedGroups, setAddSelectedGroups] = useState(new Set(['jury']));
+  const [addSelectedGroups, setAddSelectedGroups] = useState(new Set());
   const [addExpandedModules, setAddExpandedModules] = useState(new Set());
   const [addPermSearch, setAddPermSearch] = useState('');
   const [showAddPerms, setShowAddPerms] = useState(false);
@@ -1102,35 +1116,6 @@ export default function TeamPage() {
   }).filter(Boolean), [addSelectedGroups, customGroups]);
   const addCatalogTotal = useMemo(() => catalog.reduce((acc, m) => acc + (m.permissions?.length || 0), 0), [catalog]);
 
-  // Group summary for Edit Member (matches Screenshot 2 top card)
-  const editGroupSummary = useMemo(() => {
-    if (editSelectedGroups.size === 0) return null;
-    const names = [];
-    let icon = <GavelIcon size={18} />;
-    for (const gKey of editSelectedGroups) {
-      if (gKey === 'admin') {
-        names.push('Admin');
-        icon = <ShieldIcon size={18} />;
-      } else if (gKey === 'jury' || gKey === 'judge') {
-        names.push('Jury');
-        icon = <GavelIcon size={18} />;
-      } else if (gKey === 'volunteer') {
-        names.push('Volunteer');
-        icon = <PeopleIcon size={18} />;
-      } else if (gKey.startsWith('custom_')) {
-        const cId = parseInt(gKey.replace('custom_', ''), 10);
-        const cg = customGroups.find((c) => c.id === cId);
-        if (cg) names.push(cg.name);
-        icon = <StarIcon size={18} />;
-      }
-    }
-    return {
-      title: names.join(' + ') || 'Assigned Group',
-      subtitle: `${editingUser?.name || 'Member'} · ${editEffectivePermissions.size} permissions granted from ${names.length} group${names.length > 1 ? 's' : ''}`,
-      icon: names.length > 1 ? <GroupIcon size={18} /> : icon,
-    };
-  }, [editSelectedGroups, customGroups, editEffectivePermissions, editingUser]);
-
   // Count members per group (Standard groups + Custom groups)
   const groupCounts = {
     All: users.length,
@@ -1212,7 +1197,7 @@ export default function TeamPage() {
     if (!showAddModal) return;
     setSelectedUser(null);
     setUserQuery('');
-    setAddSelectedGroups(new Set(['jury']));
+    setAddSelectedGroups(new Set());
     setAddPermSearch('');
     setShowAddPerms(false);
     window.scrollTo(0, 0);
@@ -1400,11 +1385,11 @@ export default function TeamPage() {
   const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (!selectedUser) {
-      alert('Search for a person, or type their full email to invite them.');
+      notify('Search for a person, or type their full email to invite them.');
       return;
     }
     if (addSelectedGroups.size === 0) {
-      alert('Please select at least one group for this team member.');
+      notify('Please select at least one group for this team member.');
       return;
     }
 
@@ -1430,7 +1415,7 @@ export default function TeamPage() {
       setAddSelectedGroups(new Set(['volunteer']));
       await fetchTeam();
     } catch (err) {
-      alert(err.response?.data?.error || (selectedUser.invite ? 'Failed to send the invite.' : 'Failed to add team member.'));
+      notify(err.response?.data?.error || (selectedUser.invite ? 'Failed to send the invite.' : 'Failed to add team member.'));
     } finally {
       setActionLoading(false);
     }
@@ -1476,7 +1461,7 @@ export default function TeamPage() {
     e.preventDefault();
     if (!editingUser) return;
     if (editSelectedGroups.size === 0) {
-      alert('Please select at least one group for this team member.');
+      notify('Please select at least one group for this team member.');
       return;
     }
 
@@ -1488,7 +1473,7 @@ export default function TeamPage() {
       setEditingUser(null);
       await fetchTeam();
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to update team member.');
+      notify(err.response?.data?.error || 'Failed to update team member.');
     } finally {
       setActionLoading(false);
     }
@@ -1498,15 +1483,15 @@ export default function TeamPage() {
   // Handle Delete Member
   const handleDelete = async (id, name, email) => {
     if (user && !user.isFreecomersAdmin && user.id && user.id === id) {
-      alert('You cannot remove your active logged-in account from the festival team.');
+      notify('You cannot remove your active logged-in account from the festival team.');
       return;
     }
-    if (!window.confirm(`Are you sure you want to remove ${name} from this festival edition?`)) return;
+    if (!await confirmAction(`Are you sure you want to remove ${name} from this festival edition?`)) return;
     try {
       await api.delete(`/team/${id}`);
       await fetchTeam();
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to remove team member.');
+      notify(err.response?.data?.error || 'Failed to remove team member.');
     }
   };
 
@@ -1519,7 +1504,7 @@ export default function TeamPage() {
           <h1 className="fc-page-title">Team</h1>
           <p className="fc-page-subtitle">
             {users.length} members{invitations.length > 0 ? ` · ${invitations.length} invited` : ''}
-            {seats.limit ? ` · ${seats.used} of ${seats.limit} seats used` : ' · internal coordination'}
+            {seats.limit ? ` · ${seats.used} of ${seats.limit} seats used` : ''}
           </p>
         </div>
         <div className="fc-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1658,16 +1643,6 @@ export default function TeamPage() {
               </span>
             )}
           </div>
-          {search && (
-            <button
-              type="button"
-              className="fc-btn fc-btn-link fc-btn-sm"
-              onClick={() => setSearch('')}
-              style={{ fontSize: '12px', color: 'var(--fc-text-muted)', textDecoration: 'underline', padding: '0 4px', whiteSpace: 'nowrap' }}
-            >
-              Clear
-            </button>
-          )}
         </div>
       </div>
 
@@ -1706,7 +1681,7 @@ export default function TeamPage() {
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--fc-text-muted)' }}>
               {search.trim() ? (
-                <>No members match "{search}" {selectedGroup !== 'All' ? `in the ${selectedGroup} group` : ''}. <button type="button" onClick={() => setSearch('')} className="fc-btn-link" style={{ cursor: 'pointer', textDecoration: 'underline', border: 'none', background: 'none', color: 'var(--fc-brand)' }}>Clear search</button></>
+                <>No members match "{search}" {selectedGroup !== 'All' ? `in the ${selectedGroup} group` : ''}. <button type="button" onClick={() => setSearch('')} className="fc-btn-link" style={{ cursor: 'pointer', textDecoration: 'underline', border: 'none', background: 'none', color: 'var(--fc-brand-text)' }}>Clear search</button></>
               ) : (
                 `No members found in the "${selectedGroup}" group.`
               )}
@@ -1760,19 +1735,7 @@ export default function TeamPage() {
                                    You
                                 </span>
                               )}
-                              <span className={`fc-account-type-badge ${member.accountType === 'organization' ? 'org' : 'ind'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                                {member.accountType === 'organization' ? (
-                                  <>
-                                    <BusinessIcon size={12} />
-                                    <span>Organization</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <PersonIcon size={12} />
-                                    <span>Individual</span>
-                                  </>
-                                )}
-                              </span>
+                              <AccountTypeIcon type={member.accountType} focusable />
                             </div>
                             <span className="fc-member-email">{highlightMatch(member.email, search)}</span>
                           </div>
@@ -1800,31 +1763,25 @@ export default function TeamPage() {
                       {/* PERMISSIONS */}
                       <td className="fc-tm-perms">
                         <div
-                          className="fc-dept-tags"
-                          style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', cursor: 'pointer' }}
+                          className="fc-dept-tags fc-tm-perm-line"
+                          style={{ cursor: 'pointer' }}
                           onClick={() => setExpandedMemberId(expandedMemberId === member.id ? null : member.id)}
                           title="Click to view full effective permissions"
                         >
                           {member.hasCustomPermissions && (
-                            <span className="fc-custom-badge" title="Custom permissions configured for this member">
-                              Custom
+                            <span className="fc-icon-tip fc-custom-perm-icon" role="img" tabIndex={0} aria-label="Custom permissions for this member" data-tip="Custom permissions for this member" onClick={(e) => e.stopPropagation()}>
+                              <TuneIcon size={15} />
                             </span>
                           )}
-                          {member.permissions && member.permissions.length > 0 ? (
-                            member.permissions.slice(0, 3).map((p) => (
-                              <span key={p.key || p.id} className="fc-dept-tag">
-                                {p.label}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="fc-dept-tag">General</span>
-                          )}
-                          {member.permissions && member.permissions.length > 3 && (
-                            <span className="fc-dept-tag" style={{ opacity: 0.7 }} title={member.permissions.map((p) => p.label).join(', ')}>
-                              +{member.permissions.length - 3} more
-                            </span>
-                          )}
-                          <span style={{ fontSize: '0.68rem', color: 'var(--fc-brand)', marginLeft: '4px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                          <span className="fc-tm-perm-text">
+                            {member.permissions && member.permissions.length > 0
+                              ? member.permissions.slice(0, 3).map((p) => p.label).join(', ')
+                              : 'General'}
+                            {member.permissions && member.permissions.length > 3 && (
+                              <span className="fc-tm-perm-more">, +{member.permissions.length - 3} more</span>
+                            )}
+                          </span>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--fc-brand-text)', marginLeft: '4px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
                             {expandedMemberId === member.id ? <><ExpandLessIcon size={12} /> Hide</> : <><ExpandMoreIcon size={12} /> View</>}
                           </span>
                         </div>
@@ -1864,29 +1821,12 @@ export default function TeamPage() {
                     {expandedMemberId === member.id && (
                       <tr className="fc-member-expanded-row">
                         <td colSpan={4} style={{ padding: '16px 20px', background: 'var(--fc-surface-card)', borderBottom: '2px solid var(--fc-border)' }}>
-                          <div className="fc-tm-expanded-head" style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--fc-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                              Effective Permissions for {member.name} ({member.permissions?.length || 0} granted)
-                            </span>
-                            <button
-                              type="button"
-                              className="fc-btn-perm-tool"
-                              onClick={() => setExpandedMemberId(null)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                            >
-                              Close Preview <CloseIcon size={12} />
-                            </button>
-                          </div>
                           <PermissionsByModuleSection
                             catalog={catalog}
                             permissions={new Set((member.permissions || []).map((p) => p.key))}
                             readOnly={true}
                             permissionScopeMap={new Map((member.permissions || []).map((p) => [p.key, p.scopeKey || 'all']))}
-                            selectedGroupsSummary={{
-                              icon: (member.groups?.[0]?.key === 'jury' || member.groups?.[0]?.key === 'judge' || member.roleKey === 'jury' || member.roleKey === 'judge') ? <GavelIcon size={18} /> : (member.groups?.[0]?.key === 'admin' || member.roleKey === 'admin') ? <ShieldIcon size={18} /> : <PeopleIcon size={18} />,
-                              title: member.groups?.map((g) => g.label).join(', ') || member.role || 'Volunteer',
-                              subtitle: `${member.name} (${member.email}) · ${member.permissions?.length || 0} granted permissions`
-                            }}
+                            bare
                           />
                         </td>
                       </tr>
@@ -1974,7 +1914,7 @@ export default function TeamPage() {
                                           : "No Freecomers account yet. We'll email them to create one with this address, then sign in here."}
                                       </span>
                                     </div>
-                                    <span className="fc-dept-tag" style={{ background: 'var(--fc-brand-active-bg)', color: 'var(--fc-brand)', cursor: 'pointer' }}>Invite</span>
+                                    <span className="fc-dept-tag" style={{ background: 'var(--fc-brand-active-bg)', color: 'var(--fc-brand-text)', cursor: 'pointer' }}>Invite</span>
                                   </div>
                                 )}
                                 {searchInvite?.alreadyInvited && (
@@ -2015,17 +1955,7 @@ export default function TeamPage() {
                                       {u.username && (
                                         <span className="fc-user-search-handle">@{u.username}</span>
                                       )}
-                                      <span className={`fc-account-type-badge ${u.accountType === 'organization' ? 'org' : 'ind'}`}>
-                                        {u.accountType === 'organization' ? (
-                                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                            <BusinessIcon size={12} /> Organization
-                                          </span>
-                                        ) : (
-                                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                            <PersonIcon size={12} /> Individual
-                                          </span>
-                                        )}
-                                      </span>
+                                      <AccountTypeIcon type={u.accountType} />
                                     </div>
                                     <span className="fc-user-search-email">{u.email}</span>
                                   </div>
@@ -2036,7 +1966,7 @@ export default function TeamPage() {
                                   ) : u.accountState === 'unverified' ? (
                                     <span className="fc-user-search-badge is-pending" title="Email not verified on Freecomers yet: they'll get an invite">Not verified · Invite</span>
                                   ) : (
-                                    <span className="fc-dept-tag" style={{ background: 'var(--fc-brand-active-bg)', color: 'var(--fc-brand)', cursor: 'pointer' }}>
+                                    <span className="fc-dept-tag" style={{ background: 'var(--fc-brand-active-bg)', color: 'var(--fc-brand-text)', cursor: 'pointer' }}>
                                       Select
                                     </span>
                                   )}
@@ -2096,17 +2026,7 @@ export default function TeamPage() {
                           <div className="fc-selected-user-meta">
                             <div className="fc-selected-user-name" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                               {selectedUser.name}
-                              <span className={`fc-account-type-badge ${selectedUser.accountType === 'organization' ? 'org' : 'ind'}`}>
-                                {selectedUser.accountType === 'organization' ? (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                    <BusinessIcon size={12} /> Organization Account
-                                  </span>
-                                ) : (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                    <PersonIcon size={12} /> Individual Account
-                                  </span>
-                                )}
-                              </span>
+                              <AccountTypeIcon type={selectedUser.accountType} focusable />
                             </div>
                             <span className="fc-selected-user-email">{selectedUser.email}</span>
                           </div>
@@ -2121,7 +2041,7 @@ export default function TeamPage() {
                       </div>
                     )}
                     {searchFeedback && (
-                      <span style={{ fontSize: '0.75rem', color: '#b91c1c', marginTop: '4px' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--fc-danger-text)', marginTop: '4px' }}>
                         {searchFeedback}
                       </span>
                     )}
@@ -2225,14 +2145,13 @@ export default function TeamPage() {
                     {addGroupNames.map((n) => <span key={n} className="fc-tas-chip">{n}</span>)}
                   </div>
                 ) : (
-                  <span className="fc-tas-empty" style={{ color: 'var(--fc-danger-text)' }}>Pick at least one group</span>
+                  <span className="fc-tas-empty">Not chosen yet</span>
                 )}
               </div>
 
               <div className="fc-tas-row">
                 <span className="fc-tas-label">Permissions</span>
-                <div className="fc-tas-name">{addEffectivePermissions.size} <span className="fc-tas-sub" style={{ display: 'inline' }}>of {addCatalogTotal}</span></div>
-                <div className="fc-tas-bar"><span style={{ width: `${addCatalogTotal ? Math.round((addEffectivePermissions.size / addCatalogTotal) * 100) : 0}%` }} /></div>
+                <div className="fc-tas-name">{addEffectivePermissions.size} <span className="fc-tas-sub" style={{ display: 'inline' }}>{addEffectivePermissions.size === 1 ? 'permission' : 'permissions'}</span></div>
               </div>
 
               <div className="fc-tas-note">
@@ -2254,7 +2173,11 @@ export default function TeamPage() {
                   Cancel
                 </button>
               </div>
-              {!selectedUser && <p className="fc-tas-hint">Choose a person to continue.</p>}
+              {(!selectedUser || addSelectedGroups.size === 0) && (
+                <p className="fc-tas-hint">
+                  {!selectedUser && addSelectedGroups.size === 0 ? 'Choose a person and at least one group to continue.' : !selectedUser ? 'Choose a person to continue.' : 'Choose at least one group to continue.'}
+                </p>
+              )}
             </aside>
           </form>
         </div>
@@ -2267,9 +2190,6 @@ export default function TeamPage() {
             <div className="fc-modal-header">
               <div>
                 <h2>Edit Member: {editingUser.name}</h2>
-                <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', marginTop: '2px' }}>
-                  Manage group assignment and granular festival permissions
-                </div>
               </div>
               <button className="fc-modal-close" onClick={() => setEditingUser(null)}>
                 <CloseIcon size={14} />
@@ -2278,7 +2198,6 @@ export default function TeamPage() {
             <form onSubmit={handleEditSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
               <div className="fc-modal-body">
                 <div className="fc-form-group">
-                  <label>User Profile</label>
                   <div className="fc-selected-user-card" style={{ borderColor: 'var(--fc-border)', backgroundColor: 'var(--fc-surface-subtle)' }}>
                     <div className="fc-selected-user-left">
                       <div className="fc-user-search-avatar" style={{ width: '38px', height: '38px', fontSize: '0.85rem', overflow: 'hidden', position: 'relative' }}>
@@ -2308,17 +2227,7 @@ export default function TeamPage() {
                         </span>
                       </div>
                     </div>
-                    <span className={`fc-account-type-badge ${editingUser.accountType === 'organization' ? 'org' : 'ind'}`} style={{ fontSize: '0.72rem', padding: '3px 9px' }}>
-                      {editingUser.accountType === 'organization' ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <BusinessIcon size={12} /> Organization Account
-                        </span>
-                      ) : (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <PersonIcon size={12} /> Individual Account
-                        </span>
-                      )}
-                    </span>
+                    <AccountTypeIcon type={editingUser.accountType} focusable />
                   </div>
                 </div>
 
@@ -2333,7 +2242,10 @@ export default function TeamPage() {
                   />
                 </div>
 
-                {/* Permissions Grouped by Module for Edit User (Immutable & Read-Only) */}
+                {/* Permissions the chosen groups give (read-only) */}
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--fc-text-secondary)', margin: '4px 0 8px' }}>
+                  Permissions from these groups ({editEffectivePermissions.size})
+                </div>
                 <PermissionsByModuleSection
                   catalog={catalog}
                   permissions={editEffectivePermissions}
@@ -2346,7 +2258,7 @@ export default function TeamPage() {
                   readOnly={true}
                   permissionSourceMap={editSourceMap}
                   permissionScopeMap={editScopeMap}
-                  selectedGroupsSummary={editGroupSummary}
+                  bare
                 />
               </div>
               <div className="fc-modal-footer">

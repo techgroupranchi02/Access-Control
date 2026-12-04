@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import InPageReviewStateBuilder from '../components/settings/InPageReviewStateBuilder';
-import { ArrowBackIcon, ScheduleIcon, WarningIcon } from '../components/common/Icons';
+import { ScheduleIcon, WarningIcon } from '../components/common/Icons';
 
 export default function ReviewStageEditPage() {
   const { id } = useParams();
@@ -90,7 +90,7 @@ export default function ReviewStageEditPage() {
           Review Stage
         </Link>
         <span>/</span>
-        <span style={{ color: 'var(--fc-brand, #a82f2f)', fontWeight: 700 }}>
+        <span style={{ color: 'var(--fc-brand-text)', fontWeight: 700 }}>
           {stage ? `Edit: ${stage.unique_name}` : `Edit Review Stage #${id}`}
         </span>
       </nav>
@@ -124,14 +124,6 @@ export default function ReviewStageEditPage() {
             {stage ? `Configure evaluation parameters, rubric criteria, sequence order, and jury permissions for "${stage.unique_name}".` : 'Loading configuration...'}
           </p>
         </div>
-        <button
-          type="button"
-          className="fc-btn fc-btn-outline"
-          onClick={handleClose}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          <ArrowBackIcon size={14} /> Back to Pipeline
-        </button>
       </div>
 
       {loading && (

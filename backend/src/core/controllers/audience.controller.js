@@ -904,6 +904,15 @@ async function performScreeningCheckin(req, res) {
         return res.status(404).json({ error: 'Badge not found for this festival. Check the code and try again.' });
       }
 
+      // Readable category for the scan result (the stored value is the category code)
+      if (attendeeRecord.delegate_category) {
+        const catRows = await query(
+          'SELECT name, badge_ribbon_text FROM audience_categories WHERE event_id = ? AND code = ? LIMIT 1',
+          [eventId, attendeeRecord.delegate_category]
+        );
+        attendeeRecord.category_label = catRows[0]?.name || catRows[0]?.badge_ribbon_text || null;
+      }
+
       // Enforce 2-step verification: Attendee must have been issued a QR badge at the registration desk
       // A delegate already checked in had a badge then (every scan is kept, so re-scans must pass)
       if (!attendeeRecord.qr_token && !['badge_issued', 'checked_in'].includes(attendeeRecord.status)) {
@@ -2401,7 +2410,7 @@ async function listAttendance(req, res) {
         };
       }
 
-      res.json({ success: true, count: leaderboard.length, leaderboard, approval });
+      res.json({ success: true, count: leaderboard.length, leaderboard, approval, adjustment_number: votingConfig.adjustment });
     } catch (error) {
       console.error('[AudienceController] getVotingLeaderboard error:', error.message);
       res.status(500).json({ error: 'Failed to retrieve voting leaderboard.' });
@@ -2816,7 +2825,7 @@ async function listAttendance(req, res) {
       }
 
       const block = blockRows[0];
-      block.venue_name = (block.venue_id && (await venuesService.venueNameMap(block.event_id)).get(Number(block.venue_id))) || 'Main Auditorium';
+      block.venue_name = (block.venue_id && (await venuesService.venueNameMap(block.event_id)).get(Number(block.venue_id))) || null;
       if (await kashishExternal.isKashishSource(block.event_id)) {
         return res.status(403).json({ error: KASHISH_VOTING_MESSAGE });
       }
@@ -2837,8 +2846,11 @@ async function listAttendance(req, res) {
       ORDER BY sbf.sequence_order ASC
     `, [block.id]);
 
+      const eventRows = await query('SELECT name FROM events WHERE event_id = ? LIMIT 1', [block.event_id]);
+
       res.json({
         success: true,
+        festival: { name: eventRows[0]?.name || null },
         screening: {
           id: block.id,
           title: block.title,

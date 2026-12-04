@@ -38,39 +38,10 @@ import {
   CheckCircleIcon,
   TuneIcon,
   SettingsIcon,
-  CalendarTodayIcon, CloseIcon
+  CalendarTodayIcon, CloseIcon, OpenInNewIcon
 } from '../components/common/Icons';
+import { notify, confirmAction, promptText } from '../components/common/AppDialogs';
 
-const DEFAULT_FAQS = [
-  {
-    question: 'Welcome to the KASHISH x BENGALURU 2026 film festival',
-    answer: '<p>Celebrate diversity and storytelling with a vibrant community of filmmakers, artists, and allies.</p><p>Get ready to experience <strong>44 spellbinding LGBTQ+ films</strong> from <strong>15 countries</strong>, join engaging panel discussions, participate in interactive Q&amp;A sessions with filmmakers, and enjoy captivating performances at the Opening Ceremony.</p><p>KASHISH Pride Film Festival, South Asia’s biggest LGBTQ+ film festival, comes to Bengaluru for the first time for a 3-day festival from <strong>November 20th to November 22nd, 2026</strong> at the <strong>National Gallery of Modern Art (NGMA)</strong>, Bengaluru.</p>'
-  },
-  {
-    question: 'Important Pass Policy',
-    answer: '<p><strong>Only ONE Festival Pass can be booked per person.</strong></p><p>To book multiple passes, please repeat the process for each individual attendee with their respective identification details.</p>'
-  },
-  {
-    question: 'Who Can Attend (Eligibility & Verification)',
-    answer: '<ul><li><strong>18+ Only:</strong> Only individuals 18 years and above (as of November 19, 2026) are permitted to attend the festival.</li><li><strong>Mandatory Registration:</strong> Registration is compulsory to access any film screenings, ceremonies, or panel discussions.</li><li><strong>Badge Access:</strong> Admission into all NGMA festival halls is reserved exclusively for pre-registered delegates holding a verified Festival Pass.</li><li><strong>Photo ID:</strong> Please carry a valid photo ID / age proof document for physical verification at the registration counter.</li></ul>'
-  },
-  {
-    question: 'How to Get Your Festival Pass: Online & Spot Registration',
-    answer: '<p><strong>1. ONLINE REGISTRATION</strong><br/>Register conveniently online via <strong>Freecomers</strong> on this page before arriving at the venue.<br/>Please present your digital pass or Serial Number along with a valid age proof document at the counter when collecting your physical pass badge.</p><p><strong>2. SPOT REGISTRATION</strong><br/>For individuals unable to register online beforehand, on-site manual spot registration will be available at the NGMA venue desk:<br/>• NGMA Registration Desk: November 20 – 22 | 10:15 AM – 5:30 PM</p>'
-  },
-  {
-    question: 'Collecting Your Festival Pass (Badge Pickup & Timing)',
-    answer: '<p>Physical Festival Passes can be picked up exclusively from the registration desk at <strong>NGMA</strong> during the following operational hours:</p><p><strong>Badge Collection Hours:</strong> November 20 – 22 | 10:15 AM – 6:00 PM</p><p><em>* Please carry a valid age proof document to present at the counter.</em></p>'
-  },
-  {
-    question: 'How Audience Choice Voting Works',
-    answer: '<p>Every registered delegate can rate each film in competition on a scale of <strong>1 to 5 stars</strong> after watching.</p><ul><li><strong>One verified rating per film</strong> per registered delegate.</li><li><strong>Bayesian Weighted Tabulation:</strong> We use an IMDb-inspired weighted rating formula with an adjustment number of <strong>10</strong>.</li><li><strong>Equal Competition:</strong> No minimum vote quorum is required — all films in competition are eligible for the Audience Choice Award.</li><li>Every valid rating counts toward the official standings!</li></ul>'
-  },
-  {
-    question: 'Registration Queries & Assistance',
-    answer: '<p>For any registration-related questions, please write to <a href="mailto:info@freecomers.com"><strong>info@freecomers.com</strong></a> or approach the registration desk volunteers at the entrance.</p>'
-  }
-];
 
 function FaqRichTextEditor({ value, onChange }) {
   const editorRef = useRef(null);
@@ -95,8 +66,8 @@ function FaqRichTextEditor({ value, onChange }) {
     }
   };
 
-  const handleLink = () => {
-    const url = window.prompt('Enter link URL (e.g. https://... or mailto:info@example.com):');
+  const handleLink = async () => {
+    const url = await promptText('Enter link URL (e.g. https://... or mailto:info@example.com):');
     if (url) {
       exec('createLink', url);
     }
@@ -250,12 +221,12 @@ function FaqRichTextEditor({ value, onChange }) {
   );
 }
 
-function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, logoUrl = null }) {
+function DelegateFaqPreviewModal({ open, onClose, formSchema, festivalName = '', bannerUrl = null, logoUrl = null }) {
   if (!open) return null;
 
   const faqs = (formSchema?.policy_info?.faqs && formSchema.policy_info.faqs.length > 0)
     ? formSchema.policy_info.faqs
-    : DEFAULT_FAQS;
+    : [];
 
   const venueInfo = formSchema?.venue_info || {};
 
@@ -331,22 +302,6 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
           }} />
 
           {/* Miniboxoffice watermark label top-center */}
-          <div style={{
-            position: 'absolute',
-            top: '12px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.72rem',
-            fontWeight: 800,
-            letterSpacing: '0.08em',
-            color: 'var(--fc-text-muted)',
-            textTransform: 'uppercase'
-          }}>
-            MINIBOXOFFICE PRESENTS
-          </div>
 
           {/* Close Button top-right */}
           <button
@@ -411,17 +366,17 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
           }}>
             <div style={{
               fontWeight: 900,
-              color: 'var(--fc-text-main)',
+              color: '#422006',
               letterSpacing: '0.04em',
               textTransform: 'uppercase',
               fontSize: '0.98rem',
               lineHeight: 1.2
             }}>
-              KASHISH X BENGALURU 2026
+              {festivalName || formSchema?.form_title || 'Registration'}
             </div>
             <div style={{
               fontWeight: 800,
-              color: '#78350f',
+              color: 'var(--fc-warning-text)',
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
               fontSize: '0.72rem',
@@ -449,7 +404,7 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
                 <h4 style={{
                   fontWeight: 800,
                   fontSize: '1.15rem',
-                  color: 'var(--fc-brand, var(--fc-brand-text))',
+                  color: 'var(--fc-brand-text)',
                   lineHeight: 1.3,
                   margin: '0 0 10px 0'
                 }}>
@@ -487,7 +442,8 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
               </div>
             )}
 
-            {/* Dates & Show Timings */}
+            {/* Dates & Show Timings (only what the festival set) */}
+            {(venueInfo.dates || venueInfo.timing) && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
                 <ScheduleIcon size={16} style={{ color: 'var(--fc-text-secondary)' }} />
@@ -496,16 +452,22 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
                 </span>
               </div>
               <div style={{ paddingLeft: '22px' }}>
-                <div style={{ fontWeight: 700, color: 'var(--fc-text-main)', fontSize: '0.85rem' }}>
-                  {venueInfo.dates || 'Nov 20th to Nov 22nd, 2026'}
-                </div>
-                <div style={{ color: 'var(--fc-text-secondary)', fontSize: '0.82rem', marginTop: '2px' }}>
-                  {venueInfo.timing || '10:15 AM to 6:00 PM'}
-                </div>
+                {venueInfo.dates && (
+                  <div style={{ fontWeight: 700, color: 'var(--fc-text-main)', fontSize: '0.85rem' }}>
+                    {venueInfo.dates}
+                  </div>
+                )}
+                {venueInfo.timing && (
+                  <div style={{ color: 'var(--fc-text-secondary)', fontSize: '0.82rem', marginTop: '2px' }}>
+                    {venueInfo.timing}
+                  </div>
+                )}
               </div>
             </div>
+            )}
 
-            {/* Festival Venue */}
+            {/* Festival Venue (only when set) */}
+            {venueInfo.venue && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
                 <PlaceIcon size={16} style={{ color: 'var(--fc-text-secondary)' }} />
@@ -515,7 +477,7 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
               </div>
               <div style={{ paddingLeft: '22px' }}>
                 <div style={{ fontWeight: 700, color: 'var(--fc-text-main)', fontSize: '0.85rem' }}>
-                  {venueInfo.venue || 'National Gallery of Modern Art (NGMA), Bengaluru'}
+                  {venueInfo.venue}
                 </div>
                 {venueInfo.instructions && (
                   <div style={{ color: 'var(--fc-text-muted)', fontSize: '0.8rem', fontStyle: 'italic', marginTop: '3px', lineHeight: 1.45 }}>
@@ -523,7 +485,7 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
                   </div>
                 )}
                 <a
-                  href="https://maps.google.com/?q=National+Gallery+of+Modern+Art+NGMA+Bengaluru"
+                  href={`https://maps.google.com/?q=${encodeURIComponent(venueInfo.venue)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -537,10 +499,11 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
                     textDecoration: 'none'
                   }}
                 >
-                  Open in Google Maps ↗
+                  Open in Google Maps <OpenInNewIcon size={12} />
                 </a>
               </div>
             </div>
+            )}
 
             {/* Who Can Attend */}
             {whoCanAttendItem && (
@@ -584,7 +547,7 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
                   textTransform: 'uppercase',
                   letterSpacing: '0.04em',
                   fontSize: '0.88rem',
-                  color: 'var(--fc-brand, var(--fc-brand-text))',
+                  color: 'var(--fc-brand-text)',
                   marginBottom: '10px',
                   borderBottom: '2px solid rgba(168, 47, 47, 0.3)',
                   paddingBottom: '4px'
@@ -606,7 +569,7 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
                   textTransform: 'uppercase',
                   letterSpacing: '0.04em',
                   fontSize: '0.88rem',
-                  color: 'var(--fc-brand, var(--fc-brand-text))',
+                  color: 'var(--fc-brand-text)',
                   marginBottom: '10px',
                   borderBottom: '2px solid rgba(168, 47, 47, 0.3)',
                   paddingBottom: '4px'
@@ -665,7 +628,7 @@ function DelegateFaqPreviewModal({ open, onClose, formSchema, bannerUrl = null, 
             {/* Additional Custom Questions */}
             {additionalFaqs.length > 0 && (
               <div style={{ borderTop: '1px dashed var(--fc-border)', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <span style={{ fontWeight: 800, color: 'var(--fc-brand, var(--fc-brand-text))', fontSize: '0.76rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <span style={{ fontWeight: 800, color: 'var(--fc-brand-text)', fontSize: '0.76rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   ADDITIONAL QUESTIONS:
                 </span>
                 {additionalFaqs.map((af, aIdx) => (
@@ -812,12 +775,7 @@ function LiveFormPreviewContent({
         }}>
           {((formSchema?.policy_info?.points && formSchema.policy_info.points.length > 0)
             ? formSchema.policy_info.points
-            : [
-                'Full-Festival Pass is valid for all screenings on all days.',
-                'Day Passes are valid only for individual days selected.',
-                'Delegate Pass does NOT guarantee seating, which is first come, first served.',
-                'Entry without Delegate Pass will be denied.'
-              ]
+            : []
           ).map((pt, pIdx) => (
             <div key={pIdx} style={{ display: 'flex', gap: '5px' }}>
               <span style={{ color: 'var(--fc-brand-text)', fontWeight: 800 }}>•</span>
@@ -1184,14 +1142,7 @@ function LiveFormPreviewContent({
                 disabled
                 style={{ width: '100%', padding: isCompact ? '6px 10px' : '9px 14px', borderRadius: '8px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: isCompact ? '0.78rem' : '0.88rem', boxSizing: 'border-box' }}
               >
-                {(delegateCatField.options && delegateCatField.options.length > 0 ? delegateCatField.options : [
-                  'Bangalore Attendee (AUDIENCE PASS)',
-                  'Festival Delegate (DELEGATE)',
-                  'VIP & Jury (VIP / JURY)',
-                  'Student Pass (STUDENT)',
-                  'Press & Media (PRESS)',
-                  'Accredited Filmmaker (FILMMAKER)'
-                ]).map(opt => (
+                {(delegateCatField.options && delegateCatField.options.length > 0 ? delegateCatField.options : ['Select a category']).map(opt => (
                   <option key={opt}>{opt}</option>
                 ))}
               </select>
@@ -1211,7 +1162,7 @@ function LiveFormPreviewContent({
                     {commField.label || 'I Am:'}{commField.required ? ' *' : ''}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    {(commField.options && commField.options.length > 0 ? commField.options : ['A Proud LGBTQ+ person', 'An Ally', 'Still figuring out']).map((item) => (
+                    {(commField.options && commField.options.length > 0 ? commField.options : []).map((item) => (
                       <label key={item} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: isCompact ? '0.7rem' : '0.82rem', color: 'var(--fc-text-secondary)', cursor: 'pointer' }}>
                         <input
                           type="radio"
@@ -1230,7 +1181,7 @@ function LiveFormPreviewContent({
               {mumbaiField && (
                 <div>
                   <div style={{ fontSize: isCompact ? '0.72rem' : '0.8rem', fontWeight: 700, color: 'var(--fc-text-main)', marginBottom: '4px' }}>
-                    {mumbaiField.label || 'Attended KASHISH in Mumbai?'}{mumbaiField.required ? ' *' : ''}
+                    {mumbaiField.label || 'Attended a previous edition?'}{mumbaiField.required ? ' *' : ''}
                   </div>
                   <div style={{ display: 'flex', gap: isCompact ? '8px' : '14px' }}>
                     {(mumbaiField.options && mumbaiField.options.length > 0 ? mumbaiField.options : ['Yes', 'No']).map((ans) => (
@@ -1332,7 +1283,7 @@ function LiveFormPreviewContent({
                       <input
                         type="text"
                         disabled
-                        value={placeField.default_value || 'Bengaluru'}
+                        value={placeField.default_value || ''}
                         style={{ width: '100%', padding: isCompact ? '6px 10px' : '9px 14px', borderRadius: '24px', border: '1px solid var(--fc-border)', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: isCompact ? '0.7rem' : '0.82rem', boxSizing: 'border-box' }}
                       />
                     </div>
@@ -1539,7 +1490,7 @@ export default function AudienceSettingsPage() {
   // Live Preview Modal Interactive States (replicates real public form UX)
   const [previewPassType, setPreviewPassType] = useState('Full-Festival Pass');
   const [previewGender, setPreviewGender] = useState('Male');
-  const [previewCommunity, setPreviewCommunity] = useState('A Proud LGBTQ+ person');
+  const [previewCommunity, setPreviewCommunity] = useState('');
   const [previewMumbai, setPreviewMumbai] = useState('No');
   const [previewDays, setPreviewDays] = useState(['NOV 20th', 'NOV 21st']);
 
@@ -1584,12 +1535,6 @@ export default function AudienceSettingsPage() {
 
       if (formRes.data?.schema) {
         const schema = formRes.data.schema;
-        if (!schema.policy_info?.faqs || !Array.isArray(schema.policy_info.faqs) || schema.policy_info.faqs.length === 0) {
-          schema.policy_info = {
-            ...(schema.policy_info || {}),
-            faqs: JSON.parse(JSON.stringify(DEFAULT_FAQS))
-          };
-        }
         if (schema.fields && !schema.fields.some(f => f.key === 'delegate_category')) {
           const passIdx = schema.fields.findIndex(f => f.key === 'pass_days' || f.key === 'pass_type');
           const insertIdx = passIdx !== -1 ? passIdx + 1 : 7;
@@ -1600,14 +1545,8 @@ export default function AudienceSettingsPage() {
             type: 'select',
             required: false,
             enabled: true,
-            options: [
-              'Bangalore Attendee (AUDIENCE PASS)',
-              'Festival Delegate (DELEGATE)',
-              'VIP & Jury (VIP / JURY)',
-              'Student Pass (STUDENT)',
-              'Press & Media (PRESS)',
-              'Accredited Filmmaker (FILMMAKER)'
-            ]
+            // This festival's own delegate categories (Settings › Audience › Categories)
+            options: (catRes.data.categories || []).map((c) => `${c.name} (${c.code})`)
           });
         }
         setFormSchema(schema);
@@ -1646,17 +1585,17 @@ export default function AudienceSettingsPage() {
       });
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to create category.');
+      notify(err.response?.data?.error || 'Failed to create category.');
     }
   };
 
   const handleDeleteCategory = async (id) => {
-    if (!window.confirm('Are you sure you want to remove this category?')) return;
+    if (!await confirmAction('Are you sure you want to remove this category?')) return;
     try {
       await api.delete(`/audience/categories/${id}`);
       setCategories(categories.filter(c => c.id !== id));
     } catch (err) {
-      alert('Failed to delete category.');
+      notify('Failed to delete category.');
     }
   };
 
@@ -1666,9 +1605,9 @@ export default function AudienceSettingsPage() {
     try {
       setSavingSettings(true);
       await api.put('/audience/settings', settings);
-      alert('Audience settings saved successfully!');
+      notify('Audience settings saved successfully!');
     } catch (err) {
-      alert(err?.response?.data?.error || 'Failed to save settings.');
+      notify(err?.response?.data?.error || 'Failed to save settings.');
     } finally {
       setSavingSettings(false);
     }
@@ -1686,9 +1625,9 @@ export default function AudienceSettingsPage() {
       });
       if (res.data?.timezone_effective) setSettings((prev) => ({ ...prev, timezone_effective: res.data.timezone_effective }));
       setWindowVersion((v) => v + 1);
-      alert('Attendance window saved.');
+      notify('Attendance window saved.');
     } catch (err) {
-      alert(err?.response?.data?.error || 'Failed to save the attendance window.');
+      notify(err?.response?.data?.error || 'Failed to save the attendance window.');
     } finally {
       setSavingSettings(false);
     }
@@ -1706,14 +1645,14 @@ export default function AudienceSettingsPage() {
       setFormSuccessMsg(`Public Delegate Self-Registration is now ${newVal ? 'LIVE (Open to public on website)' : 'PAUSED (Staff onsite only)'}`);
       setTimeout(() => setFormSuccessMsg(''), 4500);
     } catch (err) {
-      alert('Failed to update public registration status.');
+      notify('Failed to update public registration status.');
     } finally {
       setUpdatingToggle(false);
     }
   };
 
   // --- Form Builder Handlers ---
-  const handleSelectTemplate = (templateKey) => {
+  const handleSelectTemplate = async (templateKey) => {
     const key = templateKey;
     const preset = templatePresets[key];
     if (!preset) {
@@ -1722,11 +1661,11 @@ export default function AudienceSettingsPage() {
     }
     const isAlreadyActive = formSchema?.template_key === key;
     if (isAlreadyActive) {
-      if (!window.confirm(`"${preset.name}" is already your active template. Do you want to reload all form fields and policy settings back to its original template presets?`)) {
+      if (!await confirmAction(`"${preset.name}" is already your active template. Do you want to reload all form fields and policy settings back to its original template presets?`)) {
         return;
       }
     } else {
-      if (formSchema && !window.confirm(`Switch to "${preset.name}"? This will update the form fields with the selected template presets.`)) {
+      if (formSchema && !await confirmAction(`Switch to "${preset.name}"? This will update the form fields with the selected template presets.`)) {
         return;
       }
     }
@@ -1739,7 +1678,7 @@ export default function AudienceSettingsPage() {
     if (!formSchema?.fields) return;
     const field = formSchema.fields[index];
     if (field.key === 'name') {
-      alert('Full Name is the primary identifier and cannot be disabled.');
+      notify('Full Name is the primary identifier and cannot be disabled.');
       return;
     }
     const updatedFields = formSchema.fields.map((f, i) => {
@@ -1758,7 +1697,7 @@ export default function AudienceSettingsPage() {
     if (!formSchema?.fields) return;
     const field = formSchema.fields[index];
     if (field.key === 'name') {
-      alert('Full Name is the primary identifier and must remain required.');
+      notify('Full Name is the primary identifier and must remain required.');
       return;
     }
     const updatedFields = formSchema.fields.map((f, i) => {
@@ -1799,14 +1738,14 @@ export default function AudienceSettingsPage() {
     });
   };
 
-  const handleDeleteField = (index) => {
+  const handleDeleteField = async (index) => {
     if (!formSchema?.fields) return;
     const field = formSchema.fields[index];
     if (field.is_core || ['name', 'email', 'phone'].includes(field.key)) {
-      alert('Core identity fields cannot be removed.');
+      notify('Core identity fields cannot be removed.');
       return;
     }
-    if (!window.confirm(`Remove field "${field.label}"?`)) return;
+    if (!await confirmAction(`Remove field "${field.label}"?`)) return;
     const updatedFields = formSchema.fields.filter((_, i) => i !== index);
     setFormSchema({
       ...formSchema,
@@ -1854,7 +1793,7 @@ export default function AudienceSettingsPage() {
         ? newField.options.split(',').map(s => s.trim()).filter(Boolean)
         : (Array.isArray(newField.options) ? newField.options : []);
       if (parsedOptions.length === 0) {
-        alert('Please provide at least one option (separated by commas).');
+        notify('Please provide at least one option (separated by commas).');
         return;
       }
     }
@@ -1956,12 +1895,7 @@ export default function AudienceSettingsPage() {
     setFormSchema(prev => {
       const currentPoints = Array.isArray(prev?.policy_info?.points)
         ? [...prev.policy_info.points]
-        : [
-            'Full-Festival Pass is valid for all screenings on all days.',
-            'Day Passes are valid only for individual days selected.',
-            'Delegate Pass does NOT guarantee seating, which is first come, first served.',
-            'Entry without Delegate Pass will be denied.'
-          ];
+        : [];
       return {
         ...prev,
         policy_info: {
@@ -2022,18 +1956,6 @@ export default function AudienceSettingsPage() {
     });
   };
 
-  const handleResetDefaultFaqs = () => {
-    if (window.confirm('Reset FAQ list to full festival defaults with rich-text formatting?')) {
-      setFormSchema(prev => ({
-        ...prev,
-        policy_info: {
-          ...(prev?.policy_info || {}),
-          faqs: JSON.parse(JSON.stringify(DEFAULT_FAQS))
-        }
-      }));
-    }
-  };
-
   const handleRemoveFaqItem = (index) => {
     setFormSchema(prev => {
       const currentFaqs = Array.isArray(prev?.policy_info?.faqs)
@@ -2054,7 +1976,7 @@ export default function AudienceSettingsPage() {
     setFormSchema(prev => {
       const currentFaqs = Array.isArray(prev?.policy_info?.faqs)
         ? [...prev.policy_info.faqs]
-        : [...DEFAULT_FAQS];
+        : [];
       const targetIndex = index + direction;
       if (targetIndex < 0 || targetIndex >= currentFaqs.length) return prev;
       const copy = [...currentFaqs];
@@ -2078,7 +2000,7 @@ export default function AudienceSettingsPage() {
       setFormSuccessMsg('Registration form configuration saved and published successfully!');
       setTimeout(() => setFormSuccessMsg(''), 5000);
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to save form schema.');
+      notify(err.response?.data?.error || 'Failed to save form schema.');
     } finally {
       setSavingForm(false);
     }
@@ -2325,7 +2247,7 @@ export default function AudienceSettingsPage() {
               <div>
                 <span style={{ fontSize: '0.8rem', color: 'var(--fc-text-muted)', fontWeight: 600 }}>Active Preset: </span>
                 <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--fc-brand-text)' }}>
-                  {formSchema?.name || formSchema?.template_key || 'KASHISH / LGBTQ+ Festival Template'}
+                  {formSchema?.name || formSchema?.template_key || 'None'}
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -2355,7 +2277,7 @@ export default function AudienceSettingsPage() {
                   alignItems: 'center',
                   gap: '4px'
                 }}>
-                  <ConfirmationNumberIcon size={12} /> {formSchema?.policy_info?.points?.length || 4} Policy Rules
+                  <ConfirmationNumberIcon size={12} /> {formSchema?.policy_info?.points?.length || 0} Policy Rules
                 </span>
                 <span style={{
                   background: 'var(--fc-surface-subtle)',
@@ -2444,7 +2366,7 @@ export default function AudienceSettingsPage() {
                     background: settings.delegate_registration_enabled ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.15)',
                     color: settings.delegate_registration_enabled ? 'var(--fc-success-text)' : 'var(--fc-text-muted)'
                   }}>
-                    {settings.delegate_registration_enabled ? '● Live on Website' : '○ Registration Closed'}
+                    {settings.delegate_registration_enabled ? 'Live on website' : 'Registration closed'}
                   </span>
                 </div>
                 <p style={{ margin: '4px 0 0 0', fontSize: '0.84rem', color: 'var(--fc-text-muted)' }}>
@@ -2558,7 +2480,7 @@ export default function AudienceSettingsPage() {
                       padding: '2px 8px',
                       borderRadius: '10px'
                     }}>
-                      Active: {formSchema?.name || formSchema?.template_key || 'LGBTQ+ Pride'}
+                      Active: {formSchema?.name || formSchema?.template_key || 'None'}
                     </span>
                   </div>
                   <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: 'var(--fc-text-muted)' }}>
@@ -2644,7 +2566,7 @@ export default function AudienceSettingsPage() {
                             onMouseEnter={(e) => !isSelected && (e.currentTarget.style.background = 'var(--fc-brand-hover)')}
                             onMouseLeave={(e) => !isSelected && (e.currentTarget.style.background = 'var(--fc-brand)')}
                           >
-                            {isSelected ? 'Active' : 'Load Preset →'}
+                            {isSelected ? 'Active' : 'Load Preset'}
                           </button>
                           <span style={{ fontSize: '0.72rem', color: isSelected ? 'var(--fc-success-text)' : 'var(--fc-text-muted)', fontWeight: isSelected ? 700 : 400 }}>
                             {isSelected ? 'Currently Active' : 'Click to apply'}
@@ -2745,7 +2667,7 @@ export default function AudienceSettingsPage() {
                       type="text"
                       value={formSchema?.form_title || ''}
                       onChange={(e) => setFormSchema({ ...formSchema, form_title: e.target.value })}
-                      placeholder="e.g. KASHISH Delegate Registration"
+                      placeholder="e.g. Delegate Registration"
                       style={{ width: '100%', padding: '9px 12px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.88rem' }}
                     />
                   </div>
@@ -2817,7 +2739,7 @@ export default function AudienceSettingsPage() {
                       padding: '2px 8px',
                       borderRadius: '10px'
                     }}>
-                      {formSchema?.policy_info?.points?.length || 4} Rules Configured
+                      {formSchema?.policy_info?.points?.length || 0} Rules Configured
                     </span>
                   </div>
                   <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: 'var(--fc-text-muted)' }}>
@@ -2916,12 +2838,7 @@ export default function AudienceSettingsPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {((formSchema?.policy_info?.points && formSchema.policy_info.points.length > 0)
                       ? formSchema.policy_info.points
-                      : [
-                          'Full-Festival Pass is valid for all screenings on all days.',
-                          'Day Passes are valid only for individual days selected.',
-                          'Delegate Pass does NOT guarantee seating, which is first come, first served.',
-                          'Entry without Delegate Pass will be denied.'
-                        ]
+                      : []
                     ).map((point, pIdx) => (
                       <div key={pIdx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         <span style={{ color: 'var(--fc-brand-text)', fontWeight: 700, fontSize: '0.9rem' }}>•</span>
@@ -3057,7 +2974,7 @@ export default function AudienceSettingsPage() {
                       type="text"
                       value={formSchema?.venue_info?.venue || ''}
                       onChange={(e) => handleUpdateVenueInfo('venue', e.target.value)}
-                      placeholder="e.g. National Gallery of Modern Art (NGMA), Bengaluru"
+                      placeholder="e.g. City Arts Centre, Main Hall"
                       style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.85rem' }}
                     />
                   </div>
@@ -3070,7 +2987,7 @@ export default function AudienceSettingsPage() {
                       type="text"
                       value={formSchema?.venue_info?.dates || ''}
                       onChange={(e) => handleUpdateVenueInfo('dates', e.target.value)}
-                      placeholder="e.g. Nov 20th to Nov 22nd, 2026"
+                      placeholder="e.g. 12–14 March"
                       style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.85rem' }}
                     />
                   </div>
@@ -3083,7 +3000,7 @@ export default function AudienceSettingsPage() {
                       type="text"
                       value={formSchema?.venue_info?.timing || ''}
                       onChange={(e) => handleUpdateVenueInfo('timing', e.target.value)}
-                      placeholder="e.g. 10:15 AM to 6:00 PM"
+                      placeholder="e.g. 10:00 AM to 6:00 PM"
                       style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.85rem' }}
                     />
                   </div>
@@ -3153,7 +3070,7 @@ export default function AudienceSettingsPage() {
                       type="text"
                       value={formSchema?.venue_info?.organizer_name || ''}
                       onChange={(e) => handleUpdateVenueInfo('organizer_name', e.target.value)}
-                      placeholder="e.g. KASHISH Arts Foundation"
+                      placeholder="e.g. Festival organiser name"
                       style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.85rem' }}
                     />
                   </div>
@@ -3186,7 +3103,7 @@ export default function AudienceSettingsPage() {
                       type="text"
                       value={formSchema?.venue_info?.app_name || ''}
                       onChange={(e) => handleUpdateVenueInfo('app_name', e.target.value)}
-                      placeholder="e.g. KASHISH"
+                      placeholder="e.g. Festival short name"
                       style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.85rem' }}
                     />
                   </div>
@@ -3233,7 +3150,7 @@ export default function AudienceSettingsPage() {
                     rows={2}
                     value={formSchema?.venue_info?.instructions || ''}
                     onChange={(e) => handleUpdateVenueInfo('instructions', e.target.value)}
-                    placeholder="Present this Serial Number along with a valid Photo ID at the NGMA Registration Desk..."
+                    placeholder="Present this number with a photo ID at the registration desk..."
                     style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)', fontSize: '0.85rem' }}
                   />
                 </div>
@@ -3327,22 +3244,6 @@ export default function AudienceSettingsPage() {
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      onClick={handleResetDefaultFaqs}
-                      style={{
-                        background: 'var(--fc-surface)',
-                        color: 'var(--fc-text-muted)',
-                        border: '1px solid var(--fc-border)',
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        fontSize: '0.76rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      ↺ Reset to Festival FAQs
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setShowPreviewFaqModal(true)}
                       style={{
                         background: 'rgba(168, 47, 47, 0.08)',
@@ -3392,12 +3293,10 @@ export default function AudienceSettingsPage() {
                     <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '10px' }}>
                       <button
                         type="button"
-                        onClick={handleResetDefaultFaqs}
-                        style={{ background: 'var(--fc-brand)', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', transition: 'background 0.15s ease' }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--fc-brand-hover)')}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--fc-brand)')}
+                        onClick={handleAddFaqItem}
+                        className="fc-btn-primary"
                       >
-                        ↺ Load Full Festival FAQs
+                        Add a question
                       </button>
                     </div>
                   </div>
@@ -3980,7 +3879,7 @@ export default function AudienceSettingsPage() {
               {/* Check-in Enforcement */}
               <div style={{ marginBottom: '16px' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--fc-text-main)', marginBottom: '6px' }}>
-                  Option 3 Screening Check-in Enforcement
+                  Require check-in before voting
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <input 
@@ -4012,7 +3911,7 @@ export default function AudienceSettingsPage() {
                   style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--fc-border)', borderRadius: '6px', background: 'var(--fc-surface)', color: 'var(--fc-text-main)' }}
                 />
                 <small style={{ display: 'block', color: 'var(--fc-text-muted)', marginTop: '4px', fontSize: '0.75rem' }}>
-                  Controls how many ratings a film needs before its own average outweighs the festival average. Default: 10 (per Kashish Scoring Guide).
+                  Controls how many ratings a film needs before its own average outweighs the festival average. Default: 10.
                 </small>
               </div>
 
@@ -4353,6 +4252,7 @@ export default function AudienceSettingsPage() {
         open={showPreviewFaqModal}
         onClose={() => setShowPreviewFaqModal(false)}
         formSchema={formSchema}
+        festivalName={currentFestival?.name}
         bannerUrl={settings.festival_banner_url}
         logoUrl={settings.festival_logo_url}
       />

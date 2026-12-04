@@ -635,13 +635,24 @@ async function list(req, res) {
     const countryRows = await query('SELECT DISTINCT country FROM submissions WHERE event_id = ? AND country IS NOT NULL AND country != "" ORDER BY country ASC', [eventId]);
     const availableCountries = countryRows.map(r => r.country).filter(Boolean);
 
+    // The festival's own film categories (Freecomers festival setup), for category pickers and filters
+    const categoryRows = await query(`
+      SELECT DISTINCT cat.name
+      FROM film_festivals_categories cat
+      JOIN film_festivals ff ON ff.film_festival_id = cat.film_festival_id
+      WHERE ff.event_id = ? AND cat.name IS NOT NULL AND cat.name != ''
+      ORDER BY cat.name ASC
+    `, [eventId]);
+    const availableCategories = categoryRows.map(r => r.name);
+
     res.json({
       data: enrichedSubmissions,
       total: enrichedSubmissions.length,
       counts,
       pipelineStepper,
       flags,
-      availableCountries
+      availableCountries,
+      availableCategories
     });
   } catch (error) {
     console.error('[SubmissionController] list error:', error);

@@ -68,7 +68,9 @@ async function list(req, res) {
         COALESCE(SUM(CASE WHEN settlement_status != 'refunded' THEN (commission_amount + route_fee_amount + route_gst_amount) ELSE 0 END), 0) as total_deductions,
         COALESCE(SUM(CASE WHEN settlement_status = 'settled' THEN net_settled_amount ELSE 0 END), 0) as net_settled_to_bank,
         COALESCE(SUM(CASE WHEN settlement_status = 'pending' THEN net_settled_amount ELSE 0 END), 0) as pending_amount,
-        SUM(CASE WHEN settlement_status = 'settled' THEN 1 ELSE 0 END) as settled_count,
+        -- 'not_applicable' (nothing to transfer: free order or an entry a coupon made ₹0) is listed with settled
+        SUM(CASE WHEN settlement_status IN ('settled', 'not_applicable') THEN 1 ELSE 0 END) as settled_count,
+        COALESCE(SUM(CASE WHEN settlement_status != 'refunded' THEN discount_amount ELSE 0 END), 0) as total_coupon_discounts,
         SUM(CASE WHEN settlement_status = 'pending' THEN 1 ELSE 0 END) as pending_count,
         SUM(CASE WHEN settlement_status = 'refunded' THEN 1 ELSE 0 END) as refunded_count,
         COALESCE(SUM(CASE WHEN settlement_status = 'refunded' THEN refund_amount ELSE 0 END), 0) as total_refunded_amount,
@@ -88,6 +90,7 @@ async function list(req, res) {
       pending_count: 0,
       refunded_count: 0,
       total_refunded_amount: 0,
+      total_coupon_discounts: 0,
       total_reversed_amount: 0,
     };
 
@@ -107,7 +110,10 @@ async function list(req, res) {
     let whereClause = 'fp.festival_id = ?';
     const params = [festivalId];
 
-    if (status && status !== 'all') {
+    if (status === 'settled') {
+      // Entries with nothing to transfer (free, or ₹0 after a coupon) sit with the settled ones
+      whereClause += " AND fp.settlement_status IN ('settled', 'not_applicable')";
+    } else if (status && status !== 'all') {
       whereClause += ' AND fp.settlement_status = ?';
       params.push(status);
     }
@@ -154,6 +160,7 @@ async function list(req, res) {
         COALESCE(cat.name, 'General Entry') as category_name,
         COALESCE(ind.name, org.name, 'Filmmaker') as filmmaker_name,
         u.email as filmmaker_email,
+        (SELECT m.discount_code FROM film_festivals_submissions_maps m WHERE m.film_festivals_submission_id = fp.submission_id ORDER BY m.film_festivals_submissions_map_id DESC LIMIT 1) as coupon_code,
         (fp.commission_amount + fp.route_fee_amount + fp.route_gst_amount) as total_deductions
       FROM festival_payments fp
       LEFT JOIN users u ON fp.user_id = u.id
@@ -204,6 +211,7 @@ async function exportCsv(req, res) {
         COALESCE(cat.name, 'General Entry') as category_name,
         COALESCE(ind.name, org.name, 'Filmmaker') as filmmaker_name,
         u.email as filmmaker_email,
+        (SELECT m.discount_code FROM film_festivals_submissions_maps m WHERE m.film_festivals_submission_id = fp.submission_id ORDER BY m.film_festivals_submissions_map_id DESC LIMIT 1) as coupon_code,
         (fp.commission_amount + fp.route_fee_amount + fp.route_gst_amount) as total_deductions
       FROM festival_payments fp
       LEFT JOIN users u ON fp.user_id = u.id
@@ -220,7 +228,7 @@ async function exportCsv(req, res) {
 
     const csvHeader = [
       'Submission ID', 'Filmmaker', 'Email', 'Film Title', 'Category', 'Currency',
-      'Base Fee', 'Platform Fee', 'GST', 'Gateway Fee', 'Gateway GST',
+      'Entry Fee', 'Coupon', 'Coupon Discount', 'Base Fee (after coupon)', 'Platform Fee', 'GST', 'Gateway Fee', 'Gateway GST',
       'Gross Amount', 'Freecomers Fee', 'Route Fee', 'Route GST',
       'Net Settled', 'Transfer ID', 'Status', 'Refund ID', 'Refund Amount', 'Reverse Transfer ID', 'Refund Reason', 'Refunded At', 'Date'
     ].join(',');
@@ -232,6 +240,9 @@ async function exportCsv(req, res) {
       `"${(p.film_title || 'N/A').replace(/"/g, '""')}"`,
       `"${(p.category_name || 'N/A').replace(/"/g, '""')}"`,
       p.currency || 'INR',
+      p.original_fee_amount ?? p.base_fee_amount ?? 0,
+      `"${(p.coupon_code || '').replace(/"/g, '""')}"`,
+      p.discount_amount || 0,
       p.base_fee_amount || 0,
       p.platform_fee_amount || 0,
       p.freecomers_gst_amount || 0,
@@ -243,7 +254,7 @@ async function exportCsv(req, res) {
       p.route_gst_amount || 0,
       p.settlement_status === 'refunded' ? 0 : p.net_settled_amount,
       p.razorpay_transfer_id || '',
-      p.settlement_status || '',
+      p.settlement_status === 'not_applicable' ? 'not applicable (nothing to transfer)' : (p.settlement_status || ''),
       p.refund_id || '',
       p.refund_amount || '',
       p.reverse_transfer_id || '',
@@ -277,7 +288,7 @@ async function getReceipt(req, res) {
 
     const rows = await query(`
       SELECT id, festival_id, submission_id, transaction_record_id, user_id, project_id,
-             currency, base_fee_amount, gross_amount, commission_rate, commission_amount,
+             currency, base_fee_amount, original_fee_amount, discount_amount, gross_amount, commission_rate, commission_amount,
              route_fee_amount, route_gst_amount, net_settled_amount,
              settlement_status, settled_at, created_at
       FROM festival_payments 
@@ -341,9 +352,12 @@ async function getReceipt(req, res) {
     const settlementPeriod = getSettlementPeriod ? getSettlementPeriod(payment.settled_at || payment.created_at || new Date()) : 'Current Period';
     const paymentStatus = (payment.settlement_status || 'PENDING').toUpperCase();
 
-    const grossAmount = parseFloat(payment.base_fee_amount || payment.gross_amount || 0);
-    const commissionRate = parseFloat(payment.commission_rate || 6.0);
-    const commissionAmount = parseFloat((grossAmount * (commissionRate / 100)).toFixed(2));
+    // The festival's fee after any coupon; ₹0 is a real value (100% coupon), so don't fall back on it.
+    const grossAmount = parseFloat(payment.base_fee_amount ?? payment.gross_amount ?? 0);
+    const commissionRate = parseFloat(payment.commission_rate ?? 0);
+    const commissionAmount = payment.commission_amount !== null && payment.commission_amount !== undefined
+      ? parseFloat(Number(payment.commission_amount).toFixed(2))
+      : parseFloat((grossAmount * (commissionRate / 100)).toFixed(2));
     const totalInvoiceAmount = commissionAmount;
 
     const routeBase = grossAmount - commissionAmount;
@@ -400,8 +414,71 @@ async function getReceipt(req, res) {
   }
 }
 
+/**
+ * GET /api/payouts/by-deadline-tier
+ * Gross revenue split by the deadline tier (film_festivals_milestones) each filmmaker paid under.
+ * Uses the same rule as the gross revenue KPI in list(): base_fee_amount of payments that aren't refunded, so the
+ * tier totals plus `unassigned` always equal the page's gross revenue. Every tier of the festival is listed, also
+ * those with no payments yet. Dates are returned as YYYY-MM-DD (the stored times carry no meaning here).
+ */
+async function revenueByDeadlineTier(req, res) {
+  try {
+    const { festivalId } = await resolveFestivalId(req);
+    if (!festivalId) {
+      return res.json({ success: true, data: { tiers: [], unassigned: { submissions: 0, gross_amount: 0 }, total: { submissions: 0, gross_amount: 0 } } });
+    }
+
+    const tiers = await query(`
+      SELECT ms.film_festival_milestone_id AS id,
+             ms.name,
+             DATE_FORMAT(ms.start_date, '%Y-%m-%d') AS start_date,
+             DATE_FORMAT(ms.end_date, '%Y-%m-%d') AS end_date,
+             COUNT(fp.id) AS submissions,
+             COALESCE(SUM(fp.base_fee_amount), 0) AS gross_amount
+      FROM film_festivals_milestones ms
+      LEFT JOIN film_festivals_category_milestone_prices price
+        ON price.film_festival_milestone_id = ms.film_festival_milestone_id
+      LEFT JOIN film_festivals_submissions sub
+        ON sub.film_festival_category_milestone_price_id = price.film_festival_category_milestone_price_id
+      LEFT JOIN festival_payments fp
+        ON fp.submission_id = sub.film_festivals_submission_id
+       AND fp.festival_id = ?
+       AND fp.settlement_status != 'refunded'
+      WHERE ms.film_festival_id = ?
+      GROUP BY ms.film_festival_milestone_id, ms.name, ms.start_date, ms.end_date
+      ORDER BY ms.start_date ASC, ms.film_festival_milestone_id ASC
+    `, [festivalId, festivalId]);
+
+    // Paid submissions whose price isn't linked to one of this festival's tiers
+    const unassignedRows = await query(`
+      SELECT COUNT(*) AS submissions, COALESCE(SUM(fp.base_fee_amount), 0) AS gross_amount
+      FROM festival_payments fp
+      LEFT JOIN film_festivals_submissions sub ON sub.film_festivals_submission_id = fp.submission_id
+      LEFT JOIN film_festivals_category_milestone_prices price
+        ON price.film_festival_category_milestone_price_id = sub.film_festival_category_milestone_price_id
+      LEFT JOIN film_festivals_milestones ms
+        ON ms.film_festival_milestone_id = price.film_festival_milestone_id AND ms.film_festival_id = fp.festival_id
+      WHERE fp.festival_id = ? AND fp.settlement_status != 'refunded' AND ms.film_festival_milestone_id IS NULL
+    `, [festivalId]);
+
+    const toTier = (r) => ({ ...r, submissions: Number(r.submissions) || 0, gross_amount: Number(r.gross_amount) || 0 });
+    const list = tiers.map(toTier);
+    const unassigned = toTier(unassignedRows[0] || {});
+    const total = [...list, unassigned].reduce((t, r) => ({
+      submissions: t.submissions + r.submissions,
+      gross_amount: t.gross_amount + r.gross_amount,
+    }), { submissions: 0, gross_amount: 0 });
+
+    return res.json({ success: true, data: { tiers: list, unassigned, total } });
+  } catch (error) {
+    console.error('[PayoutController] revenueByDeadlineTier error:', error);
+    return res.status(500).json({ error: 'Failed to load revenue by deadline tier.' });
+  }
+}
+
 module.exports = {
   list,
   exportCsv,
   getReceipt,
+  revenueByDeadlineTier,
 };

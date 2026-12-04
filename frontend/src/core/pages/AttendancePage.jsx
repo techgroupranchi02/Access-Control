@@ -753,7 +753,7 @@ export default function AttendancePage() {
                   {lastScanResult.attendee && (
                     <div style={{ marginTop: '8px', fontSize: '0.9rem', color: 'var(--fc-text-main)' }}>
                       <div>Delegate: <strong>{attendeeLabel(lastScanResult.attendee)}</strong></div>
-                      <div>Category: <span style={{ fontWeight: 700, textTransform: 'uppercase' }}>{lastScanResult.attendee.delegate_category}</span></div>
+                      <div>Category: <span style={{ fontWeight: 700 }}>{lastScanResult.attendee.category_label || lastScanResult.attendee.delegate_category}</span></div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--fc-text-muted)', marginTop: '4px' }}>Time: {lastScanResult.timestamp}</div>
                     </div>
                   )}
@@ -843,7 +843,7 @@ export default function AttendancePage() {
                               : <span style={{ color: 'var(--fc-success-text)', fontWeight: 600 }}>In window</span>}
                           </td>
                           <td className="fc-ct-by" style={{ padding: '10px 12px', color: 'var(--fc-text-muted)' }}>
-                            {log.scanned_by_name || 'Volunteer'}
+                            {log.scanned_by_name || '—'}
                           </td>
                         </tr>
                       ))}

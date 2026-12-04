@@ -11,6 +11,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
 import { MailIcon, ContentCopyIcon, EditIcon, CloseIcon, WarningIcon, HourglassIcon, CheckIcon } from '../common/Icons';
+import { confirmAction } from '../common/AppDialogs';
 
 const STANDARD_GROUPS = [
   { key: 'admin', label: 'Admin' },
@@ -153,8 +154,8 @@ export default function PendingInvitations({ invitations, customGroups = [], can
     }
   });
 
-  const cancel = (inv) => {
-    if (!window.confirm(`Cancel the invite for ${inv.email}? They won't get access when they sign in.`)) return;
+  const cancel = async (inv) => {
+    if (!await confirmAction(`Cancel the invite for ${inv.email}? They won't get access when they sign in.`)) return;
     run(`cancel-${inv.id}`, async () => {
       try {
         await api.delete(`/team/invitations/${inv.id}`);

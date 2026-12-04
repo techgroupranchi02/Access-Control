@@ -100,17 +100,21 @@ export default function FestivalSelectionModal({
                       </div>
 
                       <div className="fc-festival-item-meta">
-                        <span>{fest.edition || '2026 Edition'}</span>
-                        <span>•</span>
+                        {fest.edition && (
+                          <>
+                            <span>{fest.edition}</span>
+                            <span>•</span>
+                          </>
+                        )}
                         <span className="fc-festival-item-role">
                           {fest.role_label || (fest.is_owner ? 'Festival Owner · Admin' : 'Team Member')}
                         </span>
                       </div>
 
                       <div className="fc-festival-live-row">
-                        <span className="fc-festival-live-dot" />
+                        <span className="fc-festival-live-dot" style={Number(fest.saas_enabled) === 1 ? undefined : { backgroundColor: 'var(--fc-danger)' }} />
                         <span className="fc-festival-live-text">
-                          Live · Accepting Submissions
+                          {Number(fest.saas_enabled) === 1 ? 'Live' : 'SaaS inactive'}
                         </span>
                       </div>
                     </div>

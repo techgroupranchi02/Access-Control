@@ -63,7 +63,7 @@ export default function AdvanceFilmModal({ film, stages = [], onClose, onSuccess
                 height: '32px',
                 borderRadius: '8px',
                 background: 'rgba(168, 47, 47, 0.1)',
-                color: 'var(--fc-brand, #a82f2f)',
+                color: 'var(--fc-brand-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -130,7 +130,7 @@ export default function AdvanceFilmModal({ film, stages = [], onClose, onSuccess
               {film.title}
             </div>
             <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary, #64748b)' }}>
-              Dir. {film.director || 'Filmmaker'} · {film.category || 'Standard'} {film.country ? `· ${film.country}` : ''}
+              Dir. {film.director || '—'} · {film.category || '—'} {film.country ? `· ${film.country}` : ''}
             </div>
           </div>
 
@@ -166,12 +166,12 @@ export default function AdvanceFilmModal({ film, stages = [], onClose, onSuccess
               </span>
             </div>
 
-            <div style={{ padding: '0 12px', color: 'var(--fc-brand, #a82f2f)', display: 'flex', alignItems: 'center' }}>
+            <div style={{ padding: '0 12px', color: 'var(--fc-brand-text)', display: 'flex', alignItems: 'center' }}>
               <ArrowForwardIcon size={18} />
             </div>
 
             <div style={{ flex: 1, textAlign: 'right' }}>
-              <div style={{ fontSize: '11px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--fc-brand, #a82f2f)', marginBottom: '4px' }}>
+              <div style={{ fontSize: '11px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--fc-brand-text)', marginBottom: '4px' }}>
                 Next Stage
               </div>
               <span
@@ -182,7 +182,7 @@ export default function AdvanceFilmModal({ film, stages = [], onClose, onSuccess
                   fontSize: '12px',
                   fontWeight: 600,
                   background: 'rgba(168, 47, 47, 0.08)',
-                  color: 'var(--fc-brand, #a82f2f)',
+                  color: 'var(--fc-brand-text)',
                   border: '1px solid rgba(168, 47, 47, 0.2)'
                 }}
               >

@@ -16,7 +16,6 @@ import {
   SearchIcon,
   FileDownloadIcon,
   ScheduleIcon,
-  LockIcon,
   CheckCircleIcon,
   CloseIcon,
   FlashOnIcon,
@@ -36,6 +35,7 @@ import {
   FolderIcon,
   InboxIcon,
 } from '../common/Icons';
+import { notify } from '../common/AppDialogs';
 
 export function StreamViewIcon({ size = 15, className = '', style = {} }) {
   return (
@@ -227,7 +227,7 @@ export const getActivitySentence = (log, onViewFilm) => {
       }}
       style={{
         fontWeight: 700,
-        color: 'var(--fc-brand, #a82f2f)',
+        color: 'var(--fc-brand-text)',
         cursor: 'pointer',
         textDecoration: 'none'
       }}
@@ -439,7 +439,7 @@ export default function ActivityLogBoard({ isJuryUser = false, onViewFilm }) {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Failed to export activity logs CSV:', err);
-      alert('Failed to export activity log CSV.');
+      notify('Failed to export activity log CSV.');
     } finally {
       setExporting(false);
     }
@@ -467,95 +467,6 @@ export default function ActivityLogBoard({ isJuryUser = false, onViewFilm }) {
 
   return (
     <div className="activity-log-board" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* ── TOP STATS & COMPLIANCE BANNER ────────────────────────────────────────── */}
-      <div
-        className="fc-al-kpis"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '14px'
-        }}
-      >
-        <div
-          style={{
-            background: 'var(--fc-surface)',
-            border: '1px solid var(--fc-border)',
-            borderRadius: '10px',
-            padding: '16px 18px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-          }}
-        >
-          <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--fc-text-muted)', marginBottom: '6px' }}>
-            {isJuryUser ? 'My Recorded Actions' : 'Total Logged Events'}
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--fc-text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>{total}</span>
-            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--fc-success-text)', background: 'rgba(16, 185, 129, 0.12)', padding: '2px 8px', borderRadius: '12px' }}>
-              Immutable
-            </span>
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: 'var(--fc-surface)',
-            border: '1px solid var(--fc-border)',
-            borderRadius: '10px',
-            padding: '16px 18px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-          }}
-        >
-          <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--fc-text-muted)', marginBottom: '6px' }}>
-            Stage Promotions
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--fc-info-text)' }}>
-            {actionCounts['STAGE_ADVANCE'] || 0}
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: 'var(--fc-surface)',
-            border: '1px solid var(--fc-border)',
-            borderRadius: '10px',
-            padding: '16px 18px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-          }}
-        >
-          <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--fc-text-muted)', marginBottom: '6px' }}>
-            Awards & Winners
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--fc-warning-text)' }}>
-            {actionCounts['WINNER_SELECTED'] || 0}
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: 'var(--fc-surface)',
-            border: '1px solid var(--fc-border)',
-            borderRadius: '10px',
-            padding: '16px 18px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--fc-text-muted)' }}>
-              Audit Integrity
-            </div>
-            <LockIcon size={14} style={{ color: 'var(--fc-text-muted)' }} />
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary)', marginTop: '8px', lineHeight: 1.4 }}>
-            {isJuryUser
-              ? 'Personal evaluator audit trail. Visible exclusively to you.'
-              : 'Permanent, tamper-proof festival governance audit log.'}
-          </div>
-        </div>
-      </div>
-
       {/* ── FILTER TOOLBAR ───────────────────────────────────────────────────────── */}
       <div
         className="fc-al-filters"
@@ -965,7 +876,7 @@ export default function ActivityLogBoard({ isJuryUser = false, onViewFilm }) {
                       height: '42px',
                       borderRadius: '50%',
                       background: isSystem
-                        ? 'var(--fc-surface-sunken, #e2e8f0)'
+                        ? 'var(--fc-surface-hover, #e2e8f0)'
                         : isJuryActor
                           ? 'rgba(59, 130, 246, 0.16)'
                           : 'rgba(168, 47, 47, 0.16)',
@@ -1170,7 +1081,7 @@ export default function ActivityLogBoard({ isJuryUser = false, onViewFilm }) {
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: 'var(--fc-brand, #a82f2f)',
+                            color: 'var(--fc-brand-text)',
                             fontSize: '11.5px',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -1367,7 +1278,7 @@ export default function ActivityLogBoard({ isJuryUser = false, onViewFilm }) {
                             style={{
                               fontWeight: 600,
                               fontSize: '13px',
-                              color: 'var(--fc-primary, #e11d48)',
+                              color: 'var(--fc-brand-text, #e11d48)',
                               cursor: 'pointer',
                               textDecoration: 'none',
                               whiteSpace: 'nowrap',

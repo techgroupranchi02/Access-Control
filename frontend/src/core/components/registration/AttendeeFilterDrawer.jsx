@@ -447,7 +447,7 @@ export default function AttendeeFilterDrawer({
               boxShadow: '0 2px 8px rgba(168, 47, 47, 0.3)'
             }}
           >
-            Apply Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+            Done
           </button>
         </div>
       </div>

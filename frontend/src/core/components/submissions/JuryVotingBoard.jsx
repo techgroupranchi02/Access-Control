@@ -20,6 +20,7 @@ import {
   ScheduleIcon,
   FlashOnIcon
 } from '../common/Icons';
+import { notify, confirmAction, promptText } from '../common/AppDialogs';
 
 export default function JuryVotingBoard({ 
   stage,
@@ -207,7 +208,7 @@ export default function JuryVotingBoard({
   // Bulk Advance selected films to next sequential stage (Matches screenshot 2)
   const handleBulkAdvance = async () => {
     if (selectedFilmIds.length === 0) return;
-    if (!window.confirm(`Advance ${selectedFilmIds.length} selected film(s) to ${nextStageName}?`)) return;
+    if (!await confirmAction(`Advance ${selectedFilmIds.length} selected film(s) to ${nextStageName}?`)) return;
 
     try {
       const res = await api.post('/submissions/bulk-advance', { 
@@ -222,17 +223,17 @@ export default function JuryVotingBoard({
       if (onRefreshPipeline) onRefreshPipeline();
     } catch (err) {
       console.error('Bulk advance error:', err);
-      alert(err.response?.data?.error || 'Failed to bulk advance films.');
+      notify(err.response?.data?.error || 'Failed to bulk advance films.');
     }
   };
 
   // Bulk Reject selected films (Matches screenshot 2)
   const handleBulkReject = async () => {
     if (selectedFilmIds.length === 0) return;
-    const reason = window.prompt(`Provide a rejection reason for ${selectedFilmIds.length} film(s) (min 10 characters):`, 'Does not meet program criteria.');
+    const reason = await promptText(`Provide a rejection reason for ${selectedFilmIds.length} film(s) (min 10 characters):`, 'Does not meet program criteria.');
     if (!reason) return;
     if (reason.trim().length < 10) {
-      alert('Rejection reason must be at least 10 characters.');
+      notify('Rejection reason must be at least 10 characters.');
       return;
     }
 
@@ -250,7 +251,7 @@ export default function JuryVotingBoard({
       if (onRefreshPipeline) onRefreshPipeline();
     } catch (err) {
       console.error('Bulk reject error:', err);
-      alert(err.response?.data?.error || 'Failed to bulk reject films.');
+      notify(err.response?.data?.error || 'Failed to bulk reject films.');
     }
   };
 
@@ -294,7 +295,7 @@ export default function JuryVotingBoard({
     } catch (err) {
       console.error('Failed to toggle category jury:', err);
       fetchData();
-      alert('Failed to update jury assignment.');
+      notify('Failed to update jury assignment.');
     }
   };
 
@@ -356,11 +357,11 @@ export default function JuryVotingBoard({
   // Advance to Results
   const handleViewResults = async () => {
     if (votingStats && !votingStats.allReviewsCompleted) {
-      alert(`Cannot view results yet: ${votingStats.pendingAssignments} jury review(s) are still pending. All assigned jurors must review and rate their assigned films before results can be finalized.`);
+      notify(`Cannot view results yet: ${votingStats.pendingAssignments} jury review(s) are still pending. All assigned jurors must review and rate their assigned films before results can be finalized.`);
       return;
     }
 
-    if (!window.confirm(`All jury reviews are completed! Ready to conclude voting and advance to ${nextStageName}?`)) {
+    if (!await confirmAction(`All jury reviews are completed! Ready to conclude voting and advance to ${nextStageName}?`)) {
       return;
     }
 
@@ -379,7 +380,7 @@ export default function JuryVotingBoard({
       }
     } catch (err) {
       console.error('Failed to advance to results:', err);
-      alert(err.response?.data?.error || 'Failed to advance to results.');
+      notify(err.response?.data?.error || 'Failed to advance to results.');
     } finally {
       setAdvancingLoading(false);
     }
@@ -463,9 +464,8 @@ export default function JuryVotingBoard({
       }}>
         {/* Left: Title & Stage Context */}
         <div className="fc-stage-board-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ color: 'var(--fc-brand, #a82f2f)', fontSize: '13px', lineHeight: 1 }}>●</span>
           <strong style={{ fontSize: '15px', color: 'var(--fc-text-main)' }}>
-            Admin View — {stageName}
+            {stageName}
           </strong>
           <span style={{ fontSize: '12px', color: 'var(--fc-text-muted)', marginLeft: '6px' }}>
             ({uniqueFilms.length} Nominated Films · {availableJury.length} Jurors)
@@ -559,11 +559,9 @@ export default function JuryVotingBoard({
 
               {/* Status summary */}
               <div style={{ fontSize: '12px', color: 'var(--fc-text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--fc-brand)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--fc-brand-text)' }}>
                   {votingStats ? `${votingStats.completedAssignments} of ${votingStats.totalAssignments} Reviews Done` : `${uniqueFilms.length} Films`}
                 </span>
-                <span style={{ color: 'var(--fc-border)' }}>·</span>
-                <span>{availableJury.length} Available Jurors</span>
               </div>
             </div>
 
@@ -688,7 +686,7 @@ export default function JuryVotingBoard({
                                 {film.title}
                               </div>
                               <div style={{ fontSize: '11px', color: 'var(--fc-text-muted)', marginTop: '2px' }}>
-                                Dir. {film.director || 'Filmmaker'}
+                                Dir. {film.director || '—'}
                                 {film.country ? ` · ${film.country}` : ''}
                                 {film.runtime ? ` · ${film.runtime}m` : ''}
                               </div>
@@ -697,7 +695,7 @@ export default function JuryVotingBoard({
                             {/* Submission Category / Format */}
                             <td className="st-half-a" data-label="Category">
                               <span className="fc-category-pill">
-                                {film.category || 'General'}
+                                {film.category || '—'}
                               </span>
                             </td>
 
@@ -755,7 +753,7 @@ export default function JuryVotingBoard({
                                         background: isExpanded ? 'var(--fc-surface-hover)' : 'transparent',
                                         border: '1px solid var(--fc-border)',
                                         cursor: 'pointer',
-                                        color: 'var(--fc-brand)',
+                                        color: 'var(--fc-brand-text)',
                                         fontWeight: 600,
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -853,7 +851,7 @@ export default function JuryVotingBoard({
 
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: '4px 0' }}>
                                           <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--fc-text-main)' }}>
-                                            {juror.overallRating ? `★ ${parseFloat(juror.overallRating).toFixed(1)}` : 'Unrated'}
+                                            {juror.overallRating ? <><StarIcon size={12} style={{ color: 'var(--fc-warning-text)', verticalAlign: '-1px' }} /> {parseFloat(juror.overallRating).toFixed(1)}</> : 'Unrated'}
                                           </span>
                                           <span style={{ fontSize: '11px', color: 'var(--fc-text-muted)' }}>
                                             · Jury Member
@@ -903,7 +901,7 @@ export default function JuryVotingBoard({
                   {/* Header Row */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <TrophyIcon size={16} style={{ color: 'var(--fc-brand, #e11d48)' }} />
+                      <TrophyIcon size={16} style={{ color: 'var(--fc-brand-text)' }} />
                       <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--fc-text-main, #1e293b)', margin: 0 }}>
                         {cat.name}
                       </h3>
@@ -1268,7 +1266,7 @@ export default function JuryVotingBoard({
           >
             <LockIcon size={14} className="lock-icon" />
             <span>
-              View Results (Locked — {votingStats.totalAssignments === 0 ? 'No Jury Assigned' : `${votingStats.pendingAssignments} Reviews Pending`})
+              Advance to {nextStageName} · {votingStats.totalAssignments === 0 ? 'no jury assigned' : `${votingStats.pendingAssignments} review${votingStats.pendingAssignments === 1 ? '' : 's'} pending`}
             </span>
           </button>
         ) : (
@@ -1292,7 +1290,7 @@ export default function JuryVotingBoard({
               transition: 'background 0.15s ease'
             }}
           >
-            {advancingLoading ? `Advancing to ${nextStageName}...` : (<>View Results &amp; {nextStageName} Rankings <ArrowForwardIcon size={14} /></>)}
+            {advancingLoading ? `Advancing to ${nextStageName}...` : (<>Advance to {nextStageName} <ArrowForwardIcon size={14} /></>)}
           </button>
         )}
       </div>

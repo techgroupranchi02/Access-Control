@@ -41,7 +41,7 @@ export default function RejectFilmModal({ film, onClose, onSuccess }) {
               Reject Submission
             </h3>
             <p className="fc-modal-subtitle" style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--fc-text-secondary, #6b7280)' }}>
-              Provide feedback for <strong>{film.title}</strong> by {film.director || 'Filmmaker'}.
+              Provide feedback for <strong>{film.title}</strong>{film.director ? ` by ${film.director}` : ''}.
             </p>
           </div>
           <button type="button" className="fc-modal-close modal-close-btn" onClick={onClose} aria-label="Close modal">
@@ -94,7 +94,7 @@ export default function RejectFilmModal({ film, onClose, onSuccess }) {
             </div>
 
             <div style={{ background: 'var(--fc-surface, #f8fafc)', border: '1px solid var(--fc-border, #e2e8f0)', borderRadius: '8px', padding: '10px 12px', fontSize: '12px', color: 'var(--fc-text-secondary, #64748b)', lineHeight: 1.4, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <InfoIcon size={16} style={{ color: 'var(--fc-brand, #a82f2f)', flexShrink: 0 }} />
+              <InfoIcon size={16} style={{ color: 'var(--fc-brand-text)', flexShrink: 0 }} />
               <span>This reason will be recorded on the submission timeline and shared with the filmmaker for full transparency.</span>
             </div>
           </div>

@@ -105,6 +105,8 @@ npm run lint
 - **Folders**:
   - `src/core/pages/*Page.jsx`: large page components that mostly use inline styles and CSS variables (`--fc-*`).
   - `src/core/components/`, `src/core/context/`, `src/core/hooks/`.
+- **Notices and dialogs**: never `alert()` / `confirm()` / `prompt()` (browser-drawn, they ignore the theme). Use `notify(msg)`, `await confirmAction(msg)` and `await promptText(msg, default)` from `components/common/AppDialogs.jsx` (mounted once in `App.jsx`).
+- **Tooltips**: use the plain `title` attribute. `components/common/GlobalTooltip.jsx` (mounted once in `App.jsx`) shows every `title` in the theme's colours (`.fc-global-tip`) instead of the browser's tooltip, which follows the OS theme. Opt out with `data-native-title`.
 - **QR scanning** uses `html5-qrcode` in `AttendancePage.jsx`, `AttendeeAssignQrPage.jsx` and `components/registration/AssignQrModal.jsx`.
 - **QR rendering** is local: use `components/common/QrCode.jsx` (`<QrCode value size />`, or `qrSvgMarkup()` for print HTML), built on the `qrcode` package. Never use an external QR image service: it is slow and sends badge credentials off-site.
 
@@ -168,6 +170,11 @@ npm run lint
     - FestiPlus `/vote` is off for these festivals.
   - Votes are pulled from its API by `syncEventVotes()` in `kashish-sync.controller.js`, which runs automatically every `KASHISH_SYNC_INTERVAL_SEC` while a voting window is open (`core/services/kashishSyncScheduler.js`), plus a manual button.
   - A vote counts only for a registered, checked-in delegate. Attendees are never auto-created. Every vote gets a row in `kashish_vote_receipts`, and `audience_votes.qr_id` records the badge it was cast with.
+- **Analytics add-on** (`analytics` in `sync_specs_to_database.js`, permissions `analytics:view` / `analytics:export`, admin only; route `/analytics`, `AnalyticsPage.jsx` + `components/analytics/`): Growth Insights and Submissions Insights. **Shows demo data** (`core/data/demoAnalytics.js`) until it is wired to real submissions. Existing festivals start with it switched off; switch it on per festival in the SaaS console. On dev it is on for the test festival (event 14692) only.
+- **Submissions demo films** (ADR 0011, temporary): for the festivals in `DEMO_SUBMISSIONS_EVENT_IDS` (dev: 14692), `GET /events/:id/config` returns `demo.submissions` and the frontend answers Submissions / Reviews / Flags calls in the browser (`core/demo/submissions/`, axios adapter set in `services/api.js`). 42 demo films on the festival's real review stages; actions change session state only, never the database. Production never sets the variable. If you change a submissions endpoint's response, update `core/demo/submissions/handlers.js` too.
+- **Dashboard demo overview** (ADR 0011 Amendment 1, temporary): for the festivals in `DEMO_DASHBOARD_EVENT_IDS` (dev: 14692) the Dashboard shows `components/dashboard/DemoDashboard.jsx`, computed by `core/data/demoDashboard.js` from the other demo pages' stores; the config's `demo` flags are in `FestivalContext` (`demo`). Other festivals see "Coming soon".
+- **Demo pages** (ADR 0011 Amendment 2, temporary): Schedule, Tasks Board, Sponsors, Guests & Hospitality, Communications, Discovery and Analytics run on demo data (`core/data/demo*.js`). They show only for the festivals in `DEMO_PAGES_EVENT_IDS` (dev: 14692; never set in production); `components/common/DemoPagesGate.jsx` shows "Coming soon" to every other festival, and they are never a non-demo festival's landing page. When a page gets real data, remove its route from the gate.
+- **Payouts › Revenue by deadline tier**: `GET /api/payouts/by-deadline-tier` (`payouts:view`) groups real payments by `film_festivals_milestones`, with the same rule as the Gross Revenue KPI (base fee of payments that aren't refunded), so its total always matches; shown by `components/payouts/RevenueByTier.jsx`.
 - **Results**: `GET /api/public/results/:eventId` and the public winners screen `/results/:eventId` show standings only after the team approves them; before that the endpoint returns 403.
 
 ## Deployment

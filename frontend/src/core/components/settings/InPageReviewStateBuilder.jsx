@@ -91,7 +91,7 @@ const EVALUATION_OPTIONS = [
     id: 'pass_fail',
     icon: '⚖️',
     title: 'Pass / Fail',
-    scaleText: () => 'Scale: Binary Gate',
+    scaleText: () => 'Scale: pass / fail',
     description: 'Preliminary qualification triage gate (Pass or Reject).'
   }
 ];
@@ -100,21 +100,18 @@ const STAR_SCALE_OPTIONS = [
   {
     scale: 3,
     label: '3 Stars',
-    badge: 'Fast Triage',
     range: '1.0 to 3.0',
     description: 'Fast 3-tier evaluation rubric for high-velocity preliminary screening.'
   },
   {
     scale: 5,
     label: '5 Stars',
-    badge: 'Industry Standard',
     range: '1.0 to 5.0',
     description: 'Standard film festival scoring with criteria weights & composite averages.'
   },
   {
     scale: 10,
     label: '10 Stars',
-    badge: 'High Precision',
     range: '1.0 to 10.0',
     description: 'High-resolution decimal scale for large competitive catalogs.'
   }
@@ -142,21 +139,18 @@ const COMPLETION_LOGICS = [
     id: 'All reviews completed by assigned jury',
     icon: '🏁',
     title: 'All Reviews Completed',
-    badge: 'Automated Gate',
     desc: 'Stage concludes once every assigned juror submits their review.'
   },
   {
     id: 'Majority consensus reached',
     icon: '👥',
     title: 'Majority Consensus',
-    badge: 'Fast Consensus',
     desc: 'Auto-promotes as soon as 50%+ consensus is reached.'
   },
   {
     id: 'Manual admin closure',
     icon: '🔒',
     title: 'Manual Admin Closure',
-    badge: 'Admin Control',
     desc: 'Festival admin decides exactly when to advance films.'
   }
 ];
@@ -166,21 +160,18 @@ const UNREVIEWED_ACTIONS = [
     id: 'Mark un-reviewed as Rejected',
     icon: '❌',
     title: 'Mark as Rejected',
-    badge: 'Standard Strict',
     desc: 'Films without reviews are rejected when stage closes.'
   },
   {
     id: 'Auto-advance un-reviewed',
     icon: '⚡',
     title: 'Auto-Advance',
-    badge: 'Permissive',
     desc: 'Films move forward to the next round automatically.'
   },
   {
     id: 'Keep in pending queue',
     icon: '⏳',
     title: 'Keep Pending',
-    badge: 'Queue Hold',
     desc: 'Remains in this stage until reviewed by committee.'
   }
 ];
@@ -656,18 +647,9 @@ export default function InPageReviewStateBuilder({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <strong style={{ fontSize: '16px', color: 'var(--fc-text-main, #1c1917)' }}>
-                {uniqueName.trim() || (isEditMode ? 'Configure Review Stage' : 'New Dynamic Review Stage')}
+                {uniqueName.trim() || (isEditMode ? 'Edit review stage' : 'New review stage')}
               </strong>
-              <span className={`fc-builder-draft-chip ${isEditMode ? 'edit-mode' : ''}`}>
-                {isEditMode ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <EditIcon size={12} />
-                    <span>In-Page Stage Editor</span>
-                  </span>
-                ) : (
-                  '● In-Page Builder Draft'
-                )}
-              </span>
+              {!isEditMode && <span className="fc-builder-draft-chip">Draft</span>}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
               <span className="criteria-chip" style={{ background: 'var(--fc-info-bg)', color: 'var(--fc-info-text)', borderColor: 'var(--fc-info-border)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -715,7 +697,7 @@ export default function InPageReviewStateBuilder({
                 Notes: {notesRequirement === 'required' ? 'Mandatory Critique' : 'Optional Notes'}
               </span>
               <span className="criteria-chip" style={{ background: status === 'active' ? 'var(--fc-info-bg)' : 'var(--fc-surface-subtle)', color: status === 'active' ? 'var(--fc-info-text)' : 'var(--fc-text-secondary)', borderColor: status === 'active' ? 'var(--fc-info-border)' : 'var(--fc-border)' }}>
-                {status === 'active' ? '● Active' : '○ Inactive'}
+                {status === 'active' ? 'Active' : 'Inactive'}
               </span>
               {reviewType === 'vote_nomination' && awardCriteriaList.length > 0 && (
                 <span className="criteria-chip" style={{ background: 'var(--fc-brand-tint)', color: 'var(--fc-brand-text)', borderColor: 'var(--fc-brand-border)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -731,15 +713,6 @@ export default function InPageReviewStateBuilder({
           </div>
         </div>
 
-        <button
-          type="button"
-          className="fc-builder-close-btn"
-          onClick={onClose}
-          title="Discard and close editor"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-        >
-          <CloseIcon size={13} /> Close
-        </button>
       </div>
 
       {/* ── INTERACTIVE BUILDER FORM BODY ──────────────────────────────── */}
@@ -795,17 +768,10 @@ export default function InPageReviewStateBuilder({
                     />
                     <span className="fc-toggle-slider" />
                   </label>
-                  <button
-                    type="button"
-                    className={`fc-stage-status-btn ${status === 'active' ? 'active' : 'inactive'}`}
-                    onClick={() => setStatus(status === 'active' ? 'inactive' : 'active')}
-                  >
-                    {status === 'active' ? '● Active' : '○ Inactive'}
-                  </button>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: status === 'active' ? 'var(--fc-text-main)' : 'var(--fc-text-muted)' }}>
+                    {status === 'active' ? 'Active' : 'Inactive'}
+                  </span>
                 </div>
-                <span style={{ fontSize: '11px', color: 'var(--fc-text-secondary)', marginTop: '4px', display: 'block' }}>
-                  {status === 'active' ? 'Accepting jury reviews' : 'Bypassed / on hold'}
-                </span>
               </div>
             </div>
 
@@ -952,7 +918,7 @@ export default function InPageReviewStateBuilder({
                     <strong style={{ fontSize: '13.5px', color: 'var(--fc-text-main, #1c1917)', display: 'block', marginBottom: '2px' }}>
                       {opt.title}
                     </strong>
-                    <span style={{ fontSize: '11px', color: 'var(--fc-brand, #a82f2f)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--fc-brand-text)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
                       {typeof opt.scaleText === 'function' ? opt.scaleText(starScale) : opt.scaleText}
                     </span>
                     <p style={{ fontSize: '11.5px', color: 'var(--fc-text-secondary)', lineHeight: 1.35, margin: 0 }}>
@@ -1012,6 +978,7 @@ export default function InPageReviewStateBuilder({
                             <strong style={{ fontSize: '13px', color: isScaleSelected ? 'var(--fc-brand)' : 'var(--fc-text-main)' }}>
                               {opt.label}
                             </strong>
+                            {opt.badge && (
                             <span
                               className="criteria-chip"
                               style={{
@@ -1024,12 +991,13 @@ export default function InPageReviewStateBuilder({
                             >
                               {opt.badge}
                             </span>
+                            )}
                           </div>
                           <span className={`fc-choice-radio-indicator ${isScaleSelected ? 'checked' : ''}`} style={{ width: '16px', height: '16px', fontSize: '9px' }}>
                             {isScaleSelected && <CheckIcon size={10} />}
                           </span>
                         </div>
-                        <span style={{ fontSize: '11px', color: 'var(--fc-brand)', fontWeight: 700, display: 'block', marginBottom: '3px' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--fc-brand-text)', fontWeight: 700, display: 'block', marginBottom: '3px' }}>
                           Scale: {opt.range}
                         </span>
                         <p style={{ fontSize: '11px', color: 'var(--fc-text-muted)', margin: 0, lineHeight: 1.35 }}>
@@ -1138,7 +1106,7 @@ export default function InPageReviewStateBuilder({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <FlashOnIcon size={20} style={{ color: 'var(--fc-brand, #a82f2f)' }} />
+                    <FlashOnIcon size={20} style={{ color: 'var(--fc-brand-text)' }} />
                     <strong style={{ fontSize: '14px', color: 'var(--fc-text-main, #1c1917)' }}>
                       Auto assign
                     </strong>
@@ -1160,7 +1128,7 @@ export default function InPageReviewStateBuilder({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <PersonIcon size={20} style={{ color: 'var(--fc-brand, #a82f2f)' }} />
+                    <PersonIcon size={20} style={{ color: 'var(--fc-brand-text)' }} />
                     <strong style={{ fontSize: '14px', color: 'var(--fc-text-main, #1c1917)' }}>
                       Manual assign
                     </strong>
@@ -1185,7 +1153,7 @@ export default function InPageReviewStateBuilder({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <LockIcon size={20} style={{ color: 'var(--fc-brand, #a82f2f)' }} />
+                    <LockIcon size={20} style={{ color: 'var(--fc-brand-text)' }} />
                     <strong style={{ fontSize: '14px', color: 'var(--fc-text-main, #1c1917)' }}>
                       No jury assignment
                     </strong>
@@ -1393,7 +1361,7 @@ export default function InPageReviewStateBuilder({
                 alignItems: 'flex-start',
                 gap: '12px'
               }}>
-                <InfoIcon size={22} style={{ color: 'var(--fc-brand, #a82f2f)', flexShrink: 0, marginTop: '2px' }} />
+                <InfoIcon size={22} style={{ color: 'var(--fc-brand-text)', flexShrink: 0, marginTop: '2px' }} />
                 <div>
                   <strong style={{ fontSize: '13px', color: 'var(--fc-text-main, #1c1917)', display: 'block', marginBottom: '3px' }}>
                     Admin-Only / Showcase Stage (Zero Jury Overhead)
@@ -1421,7 +1389,7 @@ export default function InPageReviewStateBuilder({
                 <span style={{
                   fontSize: '11px',
                   fontWeight: 800,
-                  color: 'var(--fc-brand, #a82f2f)',
+                  color: 'var(--fc-brand-text)',
                   background: 'var(--fc-danger-bg)',
                   padding: '1px 6px',
                   borderRadius: '4px',
@@ -1505,7 +1473,7 @@ export default function InPageReviewStateBuilder({
                 <span style={{
                   fontSize: '11px',
                   fontWeight: 800,
-                  color: 'var(--fc-brand, #a82f2f)',
+                  color: 'var(--fc-brand-text)',
                   background: 'var(--fc-danger-bg)',
                   padding: '1px 6px',
                   borderRadius: '4px',
@@ -1657,7 +1625,7 @@ export default function InPageReviewStateBuilder({
                           gap: '6px'
                         }}
                       >
-                        <TrophyIcon size={13} style={{ color: 'var(--fc-brand, #f43f5e)' }} />
+                        <TrophyIcon size={13} style={{ color: 'var(--fc-brand-text)' }} />
                         <span>{crit}</span>
                         <button
                           type="button"
@@ -1667,7 +1635,7 @@ export default function InPageReviewStateBuilder({
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: 'var(--fc-brand, #f43f5e)',
+                            color: 'var(--fc-brand-text)',
                             cursor: 'pointer',
                             padding: 0,
                             fontSize: '11px',
@@ -1870,7 +1838,7 @@ export default function InPageReviewStateBuilder({
         <div className="fc-builder-actions-bar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '12px', color: 'var(--fc-text-secondary)' }}>
-              {isEditMode ? `Updating Stage #${stageOrder} in the sequential pipeline.` : `Stage #${stageOrder} will be appended to the sequential review pipeline.`}
+              {isEditMode ? `Stage ${stageOrder}` : `This becomes stage ${stageOrder}.`}
             </span>
           </div>
 
@@ -1903,7 +1871,7 @@ export default function InPageReviewStateBuilder({
               ) : isEditMode ? (
                 <><CheckIcon size={14} /> Save Stage Configuration</>
               ) : (
-                <><CheckIcon size={14} /> Create & Deploy Review-State</>
+                <><CheckIcon size={14} /> Create stage</>
               )}
             </button>
           </div>
