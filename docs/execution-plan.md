@@ -74,6 +74,10 @@ _Nothing in progress._
 
 ## Done
 
+- **2026-12-05 FestiPlus email switched on in production** (owner's decision) — production `.env` only, no code change.
+  - Production FestiPlus had no `MAIL_*` keys, so desk confirmations, updated confirmations, team invitations and "You've been added" emails were skipped ("Email isn't set up on the server"). Copied `MAIL_HOST/PORT/USERNAME/PASSWORD/ENCRYPTION/FROM_ADDRESS/FROM_NAME` from the Laravel production `.env` (Amazon SES, ap-south-1, port 587, from "Freecomers" <info@freecomers.com>); backup `backend/.env.before-mail-202612050820`; `pm2 reload access-control-backend`.
+  - Verified: a test email through `mail.service.sendMail` on production was accepted by SES (250 Ok). Nothing is sent retroactively; emails go only when staff tick "Email the confirmation" / "Email the updated confirmation" or add team members.
+
 - **2026-12-05 New presence script on dev** (Freecomers_backend `scripts/online_offline/`) — dev only; production still runs the old script.
   - Installed to `/opt/freecomers/scripts/online_offline/` with its settings in `/opt/freecomers/scripts/online_offline.env` (chmod 600; RabbitMQ API on 127.0.0.1:15672; DB through 147.93.105.85 because MySQL root@localhost only allows socket login). `online_offline.service` enabled and running; the old `online-monitor.service` (patched `online_offline_track.py`) stopped and disabled, files kept for rollback.
   - Verified: the script's 7 unit tests pass; a 70 s dry run (31 passes a minute, 0 errors, nothing written); live: first summary 31 passes, 0 errors, no open DB transactions; a real browser session marked Filmmaker B online within 5 s and offline 60 s after leaving, with last_activity set to the moment they left.
