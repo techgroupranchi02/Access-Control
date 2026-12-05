@@ -23,8 +23,11 @@ import {
   CloseIcon,
   CheckIcon,
   ExpandMoreIcon,
-  LockIcon
+  LockIcon,
+  FileDownloadIcon
 } from '../components/common/Icons';
+import { usePermissions } from '../hooks/usePermissions';
+import { notify } from '../components/common/AppDialogs';
 import { attendeeLabel } from '../utils/attendeeDisplay';
 import VenueEntries from '../components/attendance/VenueEntries';
 
@@ -77,6 +80,29 @@ const readLogPageSize = () => {
 export default function AttendancePage() {
   const [screenings, setScreenings] = useState([]);
   const [selectedScreening, setSelectedScreening] = useState('');
+  // Downloads (attendance:export): show summary as CSV / PDF, and the selected show's check-ins as CSV
+  const { canAny } = usePermissions();
+  const canExport = canAny(['attendance:export', 'attendance.export']);
+  const [downloading, setDownloading] = useState(''); // '' | 'csv' | 'pdf' | 'show'
+  const download = async (kind, url, params, fallbackName) => {
+    setDownloading(kind);
+    try {
+      const res = await api.get(url, { params, responseType: 'blob' });
+      const name = /filename="([^"]+)"/.exec(res.headers?.['content-disposition'] || '')?.[1] || fallbackName;
+      const href = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch {
+      notify('Could not download the attendance. Please try again.');
+    } finally {
+      setDownloading('');
+    }
+  };
   const [scanInput, setScanInput] = useState('');
   const [scanning, setScanning] = useState(false);
   const [lastScanResult, setLastScanResult] = useState(null);
@@ -426,7 +452,7 @@ export default function AttendancePage() {
     return (
       <div className="fc-attendance-page">
         {/* Page Header */}
-        <div className="fc-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <div className="fc-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '24px' }}>
           <div>
             <h1 className="fc-page-title" style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
               Attendance
@@ -435,6 +461,19 @@ export default function AttendancePage() {
               Scan delegate badge passes to verify venue entry and unlock audience voting eligibility
             </p>
           </div>
+          {canExport && (
+            <div className="fc-att-exports" role="group" aria-label="Download the show summary">
+              <span className="fc-att-exports-label">Show summary</span>
+              <button type="button" className="fc-sched-quiet-btn fc-att-export-btn" disabled={Boolean(downloading)} title="Every show with its check-ins, as a spreadsheet"
+                onClick={() => download('csv', '/attendance/shows/summary/export', { format: 'csv' }, 'show-attendance.csv')}>
+                <FileDownloadIcon size={15} /> {downloading === 'csv' ? 'Preparing…' : 'CSV'}
+              </button>
+              <button type="button" className="fc-sched-quiet-btn fc-att-export-btn" disabled={Boolean(downloading)} title="Every show with its check-ins, as a printable report"
+                onClick={() => download('pdf', '/attendance/shows/summary/export', { format: 'pdf' }, 'show-attendance.pdf')}>
+                <FileDownloadIcon size={15} /> {downloading === 'pdf' ? 'Preparing…' : 'PDF'}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Main Grid: Scanner Console + Live Log Feed */}
@@ -573,6 +612,14 @@ export default function AttendancePage() {
                     </div>
                   );
                 })()}
+
+                {canExport && currentScreeningObj && (
+                  <button type="button" className="fc-sched-quiet-btn fc-att-export-btn fc-att-show-export" disabled={Boolean(downloading)}
+                    title={`Everyone scanned into ${currentScreeningObj.title}, as a spreadsheet`}
+                    onClick={() => download('show', `/attendance/shows/${currentScreeningObj.id}/export`, undefined, 'show-checkins.csv')}>
+                    <FileDownloadIcon size={15} /> {downloading === 'show' ? 'Preparing…' : "Download this show's check-ins"}
+                  </button>
+                )}
               </div>
 
               {/* 1. Live Camera QR Scanner Section */}

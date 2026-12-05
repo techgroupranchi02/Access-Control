@@ -18463,3 +18463,14 @@ body.dark-theme select:not([multiple]):not([size]) {
   .fc-disc-stack .fc-disc-icon-btn { width: 40px; height: 40px; border-color: var(--fc-border); }
   .fc-disc-stack .fc-disc-nowrap { white-space: normal; }
 }
+
+/* Attendance downloads (AttendancePage.jsx): show summary CSV / PDF in the header, one show's check-ins under the picker */
+.fc-att-exports { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fc-att-exports-label { font-size: 0.8125rem; font-weight: 600; color: var(--fc-text-secondary); }
+.fc-att-export-btn { display: inline-flex; align-items: center; gap: 6px; }
+.fc-att-show-export { margin-top: 10px; }
+@media (max-width: 640px) {
+  .fc-att-exports { width: 100%; }
+  .fc-att-exports .fc-att-export-btn { flex: 1; justify-content: center; min-height: 40px; }
+  .fc-att-show-export { width: 100%; justify-content: center; min-height: 40px; }
+}
