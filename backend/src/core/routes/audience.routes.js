@@ -13,6 +13,7 @@ const { requirePermission, requireAnyPermission, requireModule, requireEventId, 
 const canManageScreenings = requireAnyPermission(['audience:manage_settings', 'audience:manage_screenings']);
 const audienceController = require('../controllers/audience.controller');
 const venueEntriesController = require('../controllers/venueEntries.controller');
+const attendanceExportController = require('../controllers/attendanceExport.controller');
 const {
   publicVoteIpLimiter,
   publicVoteBadgeLimiter,
@@ -57,6 +58,9 @@ attendanceRouter.get('/logs', requirePermission('attendance:view'), audienceCont
 // Venue entries (a venue and a time, no show): imported festease gate check-ins (docs/adr/0010)
 attendanceRouter.get('/venue-entries', requirePermission('attendance:view'), venueEntriesController.listVenueEntries);
 attendanceRouter.get('/venue-entries/export', requirePermission('attendance:export'), venueEntriesController.exportVenueEntries);
+// Downloads: a summary of every show (CSV or PDF) and one show's check-ins (CSV)
+attendanceRouter.get('/shows/summary/export', requirePermission('attendance:export'), attendanceExportController.exportShowSummary);
+attendanceRouter.get('/shows/:showId/export', requirePermission('attendance:export'), attendanceExportController.exportShowCheckins);
 
 // ── 3. Voting & Results Router (/api/voting) ──────────────────────────────────
 const votingRouter = express.Router();
