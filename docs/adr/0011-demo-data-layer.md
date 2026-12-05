@@ -31,6 +31,10 @@
 - **Landing page:** `getPrimaryAccessibleRoute(..., { demoPages })` never sends a non-demo festival to `/schedule`, `/guests` or `/chat`.
 - **Removal:** when a page is built on real data, take its route out of `DemoPagesGate`; when none is left, delete the gate, `demo.pages` and `demoPagesEventIds`.
 
+## Amendment 3 (2026-12-05): demo data on production for the test festival
+- At the product owner's request, production sets `DEMO_SUBMISSIONS_EVENT_IDS`, `DEMO_DASHBOARD_EVENT_IDS` and `DEMO_PAGES_EVENT_IDS` to 14692, the "[TESTING ONLY - DO NOT SUBMIT OR PAY]" festival (same event id on dev and production), so it can be shown to people there. This replaces "never set in production" above for that festival only.
+- Never list a real festival: its staff would see fictional films, schedule, sponsors and guests instead of their own. The demo still never writes to the database.
+
 ## Consequences
 - **Not demo:** `GET /settings/review-states` and `/settings/review-rounds` stay real. A call the route table doesn't know goes to the real backend (for a demo festival it then sees the real, empty data).
 - **Settings › Review Stages** shows the real film counts (0) for the demo festival.
