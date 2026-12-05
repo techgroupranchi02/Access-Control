@@ -21,8 +21,7 @@ Dates are written as YYYY-MM-DD.
 
 ## In progress
 
-- **2026-12-05 Payouts is a core module** — `on dev`, not committed. Asked by the user: Payouts is on for every festival and can't be switched off in the SaaS console (shows "Always on", like Discount & Waiver).
-  - `sync_specs_to_database.js`: `payouts` type `addon` → `core`. New [migration 040](../backend/migrations/040_enable_payouts_core_module.js) (after the sync in `run_all_migrations.js`) adds Payouts to every festival that already has modules; on dev it switched Payouts on for 9 festivals (13,825 in total). `toggleFestivalModule` already refuses switching off core modules; the admin panel locks the switch from the module type.
+_Nothing in progress._
 
 ## Up next
 
@@ -74,6 +73,9 @@ Dates are written as YYYY-MM-DD.
 | — | Deploy the pending Laravel and Next.js fixes to production | DevOps | Production deploy only; they are not in this repo. |
 
 ## Done
+
+- **2026-12-05 Payouts is a core module** — `deployed` (main `13ca28c`, 5 Dec). On production Payouts is core and on for all 13,816 festivals with modules (they already had it, so 040 added none). Asked by the user: Payouts is on for every festival and can't be switched off in the SaaS console (shows "Always on", like Discount & Waiver).
+  - `sync_specs_to_database.js`: `payouts` type `addon` → `core`. New [migration 040](../backend/migrations/040_enable_payouts_core_module.js) (after the sync in `run_all_migrations.js`) adds Payouts to every festival that already has modules; on dev it switched Payouts on for 9 festivals (13,825 in total). `toggleFestivalModule` already refuses switching off core modules; the admin panel locks the switch from the module type.
 
 - **2026-12-05 FestiPlus email switched on in production** (owner's decision) — production `.env` only, no code change.
   - Production FestiPlus had no `MAIL_*` keys, so desk confirmations, updated confirmations, team invitations and "You've been added" emails were skipped ("Email isn't set up on the server"). Copied `MAIL_HOST/PORT/USERNAME/PASSWORD/ENCRYPTION/FROM_ADDRESS/FROM_NAME` from the Laravel production `.env` (Amazon SES, ap-south-1, port 587, from "Freecomers" <info@freecomers.com>); backup `backend/.env.before-mail-202612050820`; `pm2 reload access-control-backend`.
