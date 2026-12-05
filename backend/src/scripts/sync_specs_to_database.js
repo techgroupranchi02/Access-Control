@@ -225,8 +225,9 @@ const MODULES_SPECS = [
     }
   },
   {
+    // Payouts: core (on for every festival); migration 040 switches it on for festivals that already have modules.
     module_key: 'payouts',
-    type: 'addon',
+    type: 'core',
     label: 'Payouts',
     description: 'Prize purse escrows, milestone disbursement, and financial ledger',
     route: '/payouts',

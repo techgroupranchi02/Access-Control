@@ -21,7 +21,8 @@ Dates are written as YYYY-MM-DD.
 
 ## In progress
 
-_Nothing in progress._
+- **2026-12-05 Payouts is a core module** — `on dev`, not committed. Asked by the user: Payouts is on for every festival and can't be switched off in the SaaS console (shows "Always on", like Discount & Waiver).
+  - `sync_specs_to_database.js`: `payouts` type `addon` → `core`. New [migration 040](../backend/migrations/040_enable_payouts_core_module.js) (after the sync in `run_all_migrations.js`) adds Payouts to every festival that already has modules; on dev it switched Payouts on for 9 festivals (13,825 in total). `toggleFestivalModule` already refuses switching off core modules; the admin panel locks the switch from the module type.
 
 ## Up next
 
@@ -74,7 +75,21 @@ _Nothing in progress._
 
 ## Done
 
-- **2026-12-05 Attendance downloads** — `uncommitted`; frontend built and backend reloaded on dev.
+- **2026-12-05 FestiPlus email switched on in production** (owner's decision) — production `.env` only, no code change.
+  - Production FestiPlus had no `MAIL_*` keys, so desk confirmations, updated confirmations, team invitations and "You've been added" emails were skipped ("Email isn't set up on the server"). Copied `MAIL_HOST/PORT/USERNAME/PASSWORD/ENCRYPTION/FROM_ADDRESS/FROM_NAME` from the Laravel production `.env` (Amazon SES, ap-south-1, port 587, from "Freecomers" <info@freecomers.com>); backup `backend/.env.before-mail-202612050820`; `pm2 reload access-control-backend`.
+  - Verified: a test email through `mail.service.sendMail` on production was accepted by SES (250 Ok). Nothing is sent retroactively; emails go only when staff tick "Email the confirmation" / "Email the updated confirmation" or add team members.
+
+- **2026-12-05 New presence script on dev** (Freecomers_backend `scripts/online_offline/`) — dev only; production still runs the old script.
+  - Installed to `/opt/freecomers/scripts/online_offline/` with its settings in `/opt/freecomers/scripts/online_offline.env` (chmod 600; RabbitMQ API on 127.0.0.1:15672; DB through 147.93.105.85 because MySQL root@localhost only allows socket login). `online_offline.service` enabled and running; the old `online-monitor.service` (patched `online_offline_track.py`) stopped and disabled, files kept for rollback.
+  - Verified: the script's 7 unit tests pass; a 70 s dry run (31 passes a minute, 0 errors, nothing written); live: first summary 31 passes, 0 errors, no open DB transactions; a real browser session marked Filmmaker B online within 5 s and offline 60 s after leaving, with last_activity set to the moment they left.
+  - Next: production after a day on dev (old script `/opt/freecomers/scripts/online_offline.py`, service `online_offline`; its settings file needs production's DB and RabbitMQ logins); a later FestiPlus deploy then drops `session_time`.
+
+- **2026-12-05 Follow-ups: finance OTP, home carousel, dev competition service** — `deployed` (Freecomers_backend main `7322096`, release 67).
+  - Finance settings: GST, global platform fee and Freecomers fee saves are refused without the OTP (they used to save when it was left out); GST sent through the platform-fee or festival bulk endpoints also needs the OTP and a 0–100 rate (it had no check at all). Tested on dev 11/11 with unchanged values; on production confirmed in the deployed code (write requests to production's admin endpoints were not sent).
+  - Home carousel: the 24-hour cache moved from `public/` (root-owned release folder, so every visit rebuilt it and logged an error) to `storage/app/home_page_carousel.json`; on production the file now exists, owned by www-data, and no carousel errors since the release.
+  - Dev: `competition-api.service` stopped and disabled (it called production's removed trigger URLs and an unreachable old database).
+
+- **2026-12-05 Attendance downloads** — `deployed` (main `a46af41`, 5 Dec). On production, KASHISH x BENGALURU 2026 (event 14693): summary CSV 16 shows with totals matching the database (1,052 check-ins, 1,034 in window, 18 outside, 413 unique delegates), PDF in about 3 s, busiest show's CSV 144 rows. Same day: SaaS console core modules "Always on" (freecomers_frontend main `ee28ffa`) deployed.
   - New [attendanceExport.controller.js](../backend/src/core/controllers/attendanceExport.controller.js) and two routes in `audience.routes.js` (`attendance:export`): show summary `GET /api/attendance/shows/summary/export?format=csv|pdf` (one row per show with venue, seats, check-ins in / outside the window, unique delegates, % of seats, audience vote, totals; PDF A4 landscape with summary tiles, totals once at the end) and one show's check-ins `GET /api/attendance/shows/:showId/export` (CSV, festival time zone, delegate label and current badge number). Reuses `showWindows.listShows`, `venues.service.listEventVenues`, `delegateLabel.service`, `utils/csv.sendCsv`, `cardPdf.htmlToPdf`.
   - [AttendancePage.jsx](../frontend/src/core/pages/AttendancePage.jsx): "Show summary" CSV / PDF in the header and "Download this show's check-ins" under the show picker, only with `attendance:export`; `.fc-att-*` styles in `index.css` (buttons full width on phones). CLAUDE.md updated.
   - Verified on dev: KASHISH x BENGALURU (event 40) summary 16 shows + totals matching the database (5 scans: 1 in window, 4 outside, 1 delegate); BISFF (event 1156, 105 shows with venues and seats) fills venue, seats and %; TINY TAILS check-ins CSV lists the 5 scans with local times, KB26-0303 and badge 270167; another festival's show 404; no format 400; volunteer 403. PDFs checked as images (1 page for event 40, 10 pages with repeated headings for 1156). Headless browser: buttons for admin, none for a volunteer, all three downloads 200 with the right file names, no page errors, 390 px without overflow (7/7).
