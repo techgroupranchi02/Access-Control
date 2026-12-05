@@ -49,6 +49,7 @@ const MIGRATION_SCRIPTS = [
   path.resolve(__dirname, '038_orphans_and_foreign_keys.js'),
   path.resolve(__dirname, '../src/scripts/sync_specs_to_database.js'),
   path.resolve(__dirname, '039_enable_discounts_core_module.js'), // after the sync, which creates the module row
+  path.resolve(__dirname, '040_enable_payouts_core_module.js'), // after the sync, which makes payouts core
 ];
 
 async function run() {

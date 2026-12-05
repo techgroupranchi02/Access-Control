@@ -21,7 +21,8 @@ Dates are written as YYYY-MM-DD.
 
 ## In progress
 
-_Nothing in progress._
+- **2026-12-05 Payouts is a core module** — `on dev`, not committed. Asked by the user: Payouts is on for every festival and can't be switched off in the SaaS console (shows "Always on", like Discount & Waiver).
+  - `sync_specs_to_database.js`: `payouts` type `addon` → `core`. New [migration 040](../backend/migrations/040_enable_payouts_core_module.js) (after the sync in `run_all_migrations.js`) adds Payouts to every festival that already has modules; on dev it switched Payouts on for 9 festivals (13,825 in total). `toggleFestivalModule` already refuses switching off core modules; the admin panel locks the switch from the module type.
 
 ## Up next
 
