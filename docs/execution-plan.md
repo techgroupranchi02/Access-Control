@@ -74,6 +74,11 @@ _Nothing in progress._
 
 ## Done
 
+- **2026-12-05 New presence script on dev** (Freecomers_backend `scripts/online_offline/`) — dev only; production still runs the old script.
+  - Installed to `/opt/freecomers/scripts/online_offline/` with its settings in `/opt/freecomers/scripts/online_offline.env` (chmod 600; RabbitMQ API on 127.0.0.1:15672; DB through 147.93.105.85 because MySQL root@localhost only allows socket login). `online_offline.service` enabled and running; the old `online-monitor.service` (patched `online_offline_track.py`) stopped and disabled, files kept for rollback.
+  - Verified: the script's 7 unit tests pass; a 70 s dry run (31 passes a minute, 0 errors, nothing written); live: first summary 31 passes, 0 errors, no open DB transactions; a real browser session marked Filmmaker B online within 5 s and offline 60 s after leaving, with last_activity set to the moment they left.
+  - Next: production after a day on dev (old script `/opt/freecomers/scripts/online_offline.py`, service `online_offline`; its settings file needs production's DB and RabbitMQ logins); a later FestiPlus deploy then drops `session_time`.
+
 - **2026-12-05 Follow-ups: finance OTP, home carousel, dev competition service** — `deployed` (Freecomers_backend main `7322096`, release 67).
   - Finance settings: GST, global platform fee and Freecomers fee saves are refused without the OTP (they used to save when it was left out); GST sent through the platform-fee or festival bulk endpoints also needs the OTP and a 0–100 rate (it had no check at all). Tested on dev 11/11 with unchanged values; on production confirmed in the deployed code (write requests to production's admin endpoints were not sent).
   - Home carousel: the 24-hour cache moved from `public/` (root-owned release folder, so every visit rebuilt it and logged an error) to `storage/app/home_page_carousel.json`; on production the file now exists, owned by www-data, and no carousel errors since the release.
