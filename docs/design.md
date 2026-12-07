@@ -267,6 +267,20 @@ This already conforms. For reference:
 
 ---
 
+### 7.10 Shared page pieces (`components/common/PageParts.jsx`, `.fc-ui-*`)
+Module pages are built from these pieces instead of their own headers, tabs and summaries. Used on all demo-data pages since 2026-12-07: Dashboard, Submissions, Tasks, Schedule, Sponsors, Communications, Guests, Discovery and Analytics. On Voting, Attendance, Registration, Payouts and Team only for festivals in `NEW_LOOK_EVENT_IDS` (trial; `.fc-look-v2` on `<main>`, `useNewLook()`).
+- `PageHeader`: the title, one muted meta line, and actions on the right (one `fc-btn-primary`; any others as quiet buttons).
+- `Tabs`: the underline style. Counts are plain muted text, never pills. An optional search sits at the right end of the tab bar.
+- `StatRow`: up to 4 figures (label, number, one muted line). A figure can be a filter toggle (`onClick`, `active`). Colour the number only for danger (overdue, needs action) or warning (due soon).
+- `StatusChip`: a neutral chip with a coloured dot: `neutral`, `info`, `success`, `warning` or `danger`. Use it for statuses instead of coloured capital words.
+- `RowActions`: at most one visible action (the next step) plus a More menu (Edit, Delete, Reject, Reopen…). Give the row the class `fc-ui-row` so the action shows on hover and focus; on touch screens it always shows.
+- `AlertBar`: one warning style (left colour edge, one link to where it gets fixed), dismissible for the session. Show it only on the page where the problem is fixed.
+- Rules that go with them:
+  - Roles, tiers and categories are plain muted text.
+  - Each item has at most 2 lines: the title and one meta line. Details go in a drawer or expand on click.
+  - Initials circles are neutral grey.
+  - No pink row fills.
+
 ## 8. Public pages
 
 | Page | Theme |

@@ -35,6 +35,7 @@ import {
   TuneIcon,
   UndoIcon
 } from '../components/common/Icons';
+import { useNewLook } from '../hooks/useNewLook';
 import PendingInvitations from '../components/team/PendingInvitations';
 import GroupConfig from '../components/team/GroupConfig';
 import { notify, confirmAction } from '../components/common/AppDialogs';
@@ -689,6 +690,7 @@ function AccountTypeIcon({ type, focusable = false }) {
 }
 
 export default function TeamPage() {
+  const newLook = useNewLook();
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [catalog, setCatalog] = useState([]);
@@ -1550,7 +1552,7 @@ export default function TeamPage() {
               className={`fc-dept-pill ${selectedGroup === group ? 'active' : ''}`}
               onClick={() => setSelectedGroup(group)}
             >
-              {group} ({groupCounts[group] || 0})
+              {newLook ? <>{group}<span className="fc-ui-tab-count">{groupCounts[group] || 0}</span></> : `${group} (${groupCounts[group] || 0})`}
             </button>
           ))}
           {customGroups.map((cg) => (
@@ -1559,7 +1561,7 @@ export default function TeamPage() {
               className={`fc-dept-pill ${selectedGroup === cg.name ? 'active' : ''}`}
               onClick={() => setSelectedGroup(cg.name)}
             >
-              {cg.name} ({groupCounts[cg.name] || 0})
+              {newLook ? <>{cg.name}<span className="fc-ui-tab-count">{groupCounts[cg.name] || 0}</span></> : `${cg.name} (${groupCounts[cg.name] || 0})`}
             </button>
           ))}
         </div>

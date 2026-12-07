@@ -5,9 +5,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { EditIcon, DeleteIcon, CheckCircleIcon } from '../common/Icons';
+import { StatRow, StatusChip, RowActions } from '../common/PageParts';
 import { whenLabel, nowAt, atKey, newId } from '../../data/demoComms';
 
 const STATUS_LABEL = { published: 'Published', scheduled: 'Scheduled', draft: 'Draft' };
+const STATUS_TONE = { published: 'success', scheduled: 'info', draft: 'neutral' };
 const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
 
 export default function PostsTab({ posts, onChange, notify }) {
@@ -62,21 +64,25 @@ export default function PostsTab({ posts, onChange, notify }) {
         </div>
       </section>
 
-      <div className="fc-board-stats fc-comms-stats">
-        <span><strong>{published.length}</strong> published</span>
-        <span><strong>{fmt(views)}</strong> views</span>
-        <span><strong>{fmt(reactions)}</strong> likes and comments</span>
-        <span><strong>{engagement}%</strong> engagement</span>
+      <div className="fc-comms-stats">
+        <StatRow
+          items={[
+            { label: 'Published', value: published.length, note: `${posts.length - published.length} scheduled or draft` },
+            { label: 'Views', value: fmt(views), note: 'On published posts' },
+            { label: 'Likes and comments', value: fmt(reactions) },
+            { label: 'Engagement', value: `${engagement}%`, note: 'Reactions per view' },
+          ]}
+        />
       </div>
 
       <h2 className="fc-comms-h fc-comms-list-h">All posts <span>{posts.length}</span></h2>
       {ordered.length === 0 ? <p className="fc-comms-empty">No posts yet. Write the first update above.</p> : (
         <ul className="fc-comms-rows">
           {ordered.map((p) => (
-            <li key={p.id} className="fc-comms-row">
+            <li key={p.id} className="fc-comms-row fc-ui-row">
               <div className="fc-comms-row-main">
                 <span className="fc-comms-row-top">
-                  <span className={`fc-comms-status status-${p.status}`}><i />{STATUS_LABEL[p.status]}</span>
+                  <StatusChip tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</StatusChip>
                   <span className="fc-comms-row-when">{p.status === 'scheduled' ? `Goes out ${whenLabel(p.at)}` : whenLabel(p.at)}</span>
                 </span>
                 <strong className="fc-comms-row-title">{p.title || 'Untitled draft'}</strong>
@@ -89,11 +95,13 @@ export default function PostsTab({ posts, onChange, notify }) {
                 {confirmId === p.id ? (
                   <span className="fc-sched-form-confirm">Delete? <button type="button" className="fc-sched-danger-btn" onClick={() => { onChange(posts.filter((x) => x.id !== p.id)); setConfirmId(null); notify('Post deleted.'); }}>Delete</button> <button type="button" className="fc-sched-link" onClick={() => setConfirmId(null)}>Keep</button></span>
                 ) : (
-                  <>
-                    {p.status !== 'published' && <button type="button" className="fc-board-move" onClick={() => publish(p)}><CheckCircleIcon size={14} /> Publish now</button>}
-                    <button type="button" className="fc-board-move" onClick={() => edit(p)}><EditIcon size={14} /> Edit</button>
-                    <button type="button" className="fc-board-move is-danger" onClick={() => setConfirmId(p.id)}><DeleteIcon size={14} /> Delete</button>
-                  </>
+                  <RowActions
+                    primary={p.status !== 'published' ? { label: 'Publish now', icon: <CheckCircleIcon size={14} />, onClick: () => publish(p) } : null}
+                    more={[
+                      { label: 'Edit post', icon: <EditIcon size={15} />, onClick: () => edit(p) },
+                      { label: 'Delete post', icon: <DeleteIcon size={15} />, danger: true, onClick: () => setConfirmId(p.id) },
+                    ]}
+                  />
                 )}
               </div>
             </li>

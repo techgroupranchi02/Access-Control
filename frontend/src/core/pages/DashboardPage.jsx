@@ -17,7 +17,7 @@ import DemoDashboard from '../components/dashboard/DemoDashboard';
 export default function DashboardPage() {
   const { currentFestival, demo } = useFestivalConfig() || {};
 
-  if (demo?.dashboard) return <DemoDashboard festivalName={currentFestival?.name} />;
+  if (demo?.dashboard) return <DemoDashboard />;
 
   return (
     <div className="fc-dashboard-page">

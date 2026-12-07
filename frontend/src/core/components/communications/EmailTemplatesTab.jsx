@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { CloseIcon, MailIcon } from '../common/Icons';
+import { StatusChip } from '../common/PageParts';
 import { MERGE_FIELDS, whenLabel, fillMergeFields } from '../../data/demoComms';
 
 const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
@@ -21,7 +22,7 @@ export default function EmailTemplatesTab({ templates, onChange, notify }) {
           <li key={t.id} className="fc-comms-row is-clickable" onClick={() => setOpenId(t.id)}>
             <div className="fc-comms-row-main">
               <span className="fc-comms-row-top">
-                <span className={`fc-comms-status ${t.auto ? 'status-published' : 'status-draft'}`}><i />{t.auto ? 'Automatic' : 'Manual'}</span>
+                <StatusChip tone={t.auto ? 'info' : 'neutral'}>{t.auto ? 'Automatic' : 'Manual'}</StatusChip>
                 <span className="fc-comms-row-when">{t.trigger}</span>
               </span>
               <strong className="fc-comms-row-title">{t.name}</strong>

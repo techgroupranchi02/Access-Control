@@ -13,7 +13,23 @@ const crypto = require('crypto');
 const { festivalImageUrl } = require('../utils/media.utils');
 const { query, getConnection } = require('../../config/database');
 const { getEventId } = require('../utils/eventId');
-const { PREBUILT_TEMPLATES, getAvailableTemplates, getTemplateByKey } = require('../services/registration-form-templates');
+const { PREBUILT_TEMPLATES, getAvailableTemplates, getTemplateByKey, buildActiveSchema } = require('../services/registration-form-templates');
+
+/** Venue and dates for the standard registration form, from the festival's film_festivals row. */
+async function getFormFestival(eventId) {
+  if (!eventId) return {};
+  try {
+    const rows = await query(
+      'SELECT film_festival_venue, film_festival_start_date, film_festival_end_date FROM film_festivals WHERE event_id = ? AND is_deleted = 0 ORDER BY film_festival_id LIMIT 1',
+      [eventId]
+    );
+    const f = rows[0] || {};
+    return { venue: f.film_festival_venue || '', start_date: f.film_festival_start_date, end_date: f.film_festival_end_date };
+  } catch (e) {
+    console.error('[AudienceController] getFormFestival error:', e.message);
+    return {};
+  }
+}
 const qrCredential = require('../services/qrCredential.service');
 const { prefixFor, prefixesFor, clearPrefixCache, delegateLabel, cleanPrefix } = require('../services/delegateLabel.service');
 const qrPrintLog = require('../services/qrPrintLog.service');
@@ -3087,38 +3103,8 @@ async function listAttendance(req, res) {
         } catch (e) { }
       }
 
-      // Fallback to Kashish LGBTQ+ template if not yet customized, or ensure policy_info & venue_info exist
-      if (!activeSchema) {
-        activeSchema = JSON.parse(JSON.stringify(PREBUILT_TEMPLATES.kashish_lgbtq));
-      } else {
-        activeSchema = {
-          ...PREBUILT_TEMPLATES.kashish_lgbtq,
-          ...activeSchema,
-          policy_info: {
-            ...PREBUILT_TEMPLATES.kashish_lgbtq.policy_info,
-            ...(activeSchema.policy_info || {}),
-            faqs: (activeSchema.policy_info && Array.isArray(activeSchema.policy_info.faqs) && activeSchema.policy_info.faqs.length > 0)
-              ? activeSchema.policy_info.faqs
-              : PREBUILT_TEMPLATES.kashish_lgbtq.policy_info.faqs
-          },
-          venue_info: {
-            ...PREBUILT_TEMPLATES.kashish_lgbtq.venue_info,
-            ...(activeSchema.venue_info || {})
-          },
-        };
-
-        if (activeSchema.fields && !activeSchema.fields.some(f => f.key === 'delegate_category')) {
-          const passDaysIdx = activeSchema.fields.findIndex(f => f.key === 'pass_days');
-          const defaultField = PREBUILT_TEMPLATES.kashish_lgbtq.fields.find(f => f.key === 'delegate_category');
-          if (defaultField) {
-            if (passDaysIdx !== -1) {
-              activeSchema.fields.splice(passDaysIdx + 1, 0, JSON.parse(JSON.stringify(defaultField)));
-            } else {
-              activeSchema.fields.push(JSON.parse(JSON.stringify(defaultField)));
-            }
-          }
-        }
-      }
+      // The festival's saved form, or the festival-neutral standard form filled from its own records
+      activeSchema = buildActiveSchema(activeSchema, await getFormFestival(eventId));
 
       res.json({
         success: true,
@@ -3221,37 +3207,7 @@ async function listAttendance(req, res) {
         } catch (e) { }
       }
 
-      if (!activeSchema) {
-        activeSchema = JSON.parse(JSON.stringify(PREBUILT_TEMPLATES.kashish_lgbtq));
-      } else {
-        activeSchema = {
-          ...PREBUILT_TEMPLATES.kashish_lgbtq,
-          ...activeSchema,
-          policy_info: {
-            ...PREBUILT_TEMPLATES.kashish_lgbtq.policy_info,
-            ...(activeSchema.policy_info || {}),
-            faqs: (activeSchema.policy_info && Array.isArray(activeSchema.policy_info.faqs) && activeSchema.policy_info.faqs.length > 0)
-              ? activeSchema.policy_info.faqs
-              : PREBUILT_TEMPLATES.kashish_lgbtq.policy_info.faqs
-          },
-          venue_info: {
-            ...PREBUILT_TEMPLATES.kashish_lgbtq.venue_info,
-            ...(activeSchema.venue_info || {})
-          },
-        };
-
-        if (activeSchema.fields && !activeSchema.fields.some(f => f.key === 'delegate_category')) {
-          const passDaysIdx = activeSchema.fields.findIndex(f => f.key === 'pass_days');
-          const defaultField = PREBUILT_TEMPLATES.kashish_lgbtq.fields.find(f => f.key === 'delegate_category');
-          if (defaultField) {
-            if (passDaysIdx !== -1) {
-              activeSchema.fields.splice(passDaysIdx + 1, 0, JSON.parse(JSON.stringify(defaultField)));
-            } else {
-              activeSchema.fields.push(JSON.parse(JSON.stringify(defaultField)));
-            }
-          }
-        }
-      }
+      activeSchema = buildActiveSchema(activeSchema, await getFormFestival(eventId));
 
       res.json({
         success: true,

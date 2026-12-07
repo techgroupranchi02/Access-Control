@@ -12,11 +12,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AddIcon, EditIcon, CloseIcon, SearchIcon, WarningIcon, PlaceIcon, CheckCircleIcon, ArrowForwardIcon,
-  MailIcon, PersonIcon, BadgeIcon, ScheduleIcon,
+  AddIcon, EditIcon, CloseIcon, WarningIcon, PlaceIcon, CheckCircleIcon, ArrowForwardIcon,
+  MailIcon, PersonIcon, BadgeIcon, ScheduleIcon, VisibilityIcon,
 } from '../components/common/Icons';
+import { PageHeader, Tabs, StatRow, StatusChip, RowActions, AlertBar } from '../components/common/PageParts';
 import { DEMO_VENUES, DEMO_DAYS, dateOfDay, getDemoShows, GUEST_BUFFER_MIN, minutesOf, clockOf } from '../data/demoSchedule';
-import { DEMO_TEAM, memberById, initialsOf } from '../data/demoTasks';
+import { DEMO_TEAM, memberById } from '../data/demoTasks';
 import { whenLabel } from '../data/demoComms';
 import {
   GUEST_ROLES, GUEST_STATUSES, DEMO_HOTELS,
@@ -34,6 +35,7 @@ const FILTERS = [
   { id: 'other', label: 'Speakers & press' },
 ];
 const ARRIVAL_DAYS = [-3, -2, -1, 0, 1, 2, 3];
+const STATUS_TONE = { Invited: 'neutral', Confirmed: 'info', Arrived: 'warning', 'Checked in': 'success' };
 
 const venueName = (id) => DEMO_VENUES.find((v) => v.id === id)?.name || '';
 const showById = (id) => (id ? getDemoShows().find((s) => s.id === id) || null : null);
@@ -125,58 +127,58 @@ export default function GuestsPage() {
 
   return (
     <div className="fc-guests-page">
-      <div className="fc-page-header">
-        <div>
-          <h1 className="fc-page-title">Guests & Hospitality</h1>
-        </div>
-        <button type="button" className="fc-btn-primary fc-spons-add" onClick={() => setForm({ mode: 'add', guest: null })}>
-          <AddIcon size={16} /> Add guest
-        </button>
-      </div>
+      <PageHeader
+        title="Guests & Hospitality"
+        meta={`${guests.length} guests · ${rooms.length} rooms in ${hotels} ${hotels === 1 ? 'hotel' : 'hotels'}`}
+        actions={(
+          <button type="button" className="fc-btn-primary" onClick={() => setForm({ mode: 'add', guest: null })}>
+            <AddIcon size={16} /> Add guest
+          </button>
+        )}
+      />
 
-      <div className="fc-board-stats fc-guests-stats">
-        <span><strong>{arrivingToday.length}</strong> arriving today{nextArrival ? <> · next <em>{nextArrival.name}</em> at {arrivalOf(nextArrival).time}{arrivalOf(nextArrival).flight ? ` (${arrivalOf(nextArrival).flight})` : ''}</> : ''}</span>
-        <span className={pickups.length ? 'is-danger' : ''}><strong>{pickups.length}</strong> need a pickup</span>
-        <span><strong>{rooms.length}</strong> rooms in {hotels} hotels</span>
-        <span><strong>{guests.filter((g) => g.badge).length}</strong> badges issued</span>
-      </div>
+      <StatRow
+        items={[
+          {
+            label: 'Arriving today', value: arrivingToday.length,
+            note: nextArrival ? `Next: ${nextArrival.name} at ${arrivalOf(nextArrival).time}` : 'Nobody else today',
+          },
+          {
+            label: 'Need a pickup', value: pickups.length, tone: pickups.length ? 'danger' : undefined,
+            note: filter === 'pickup' ? 'Showing only these' : 'Show only these', active: filter === 'pickup',
+            onClick: () => setFilter(filter === 'pickup' ? 'all' : 'pickup'),
+          },
+          { label: 'Rooms booked', value: rooms.length, note: `In ${hotels} ${hotels === 1 ? 'hotel' : 'hotels'}` },
+          { label: 'Badges issued', value: guests.filter((g) => g.badge).length, note: `Of ${guests.length} guests` },
+        ]}
+      />
 
       {conflicts.length > 0 && (
-        <div className="fc-sched-conflicts" role="alert">
-          <WarningIcon size={18} className="fc-sched-conflicts-icon" />
-          <div className="fc-sched-conflicts-list">
-            {conflicts.map(({ g, c }) => (
-              <div key={g.id} className="fc-sched-conflict">
-                <span>{conflictText(g, c)}</span>
-                <Link to={`/schedule?show=${c.show.id}`} className="fc-sched-link">Fix on the Schedule</Link>
-                <button type="button" className="fc-sched-link" onClick={() => setOpenId(g.id)}>Open guest</button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <AlertBar tone="danger">
+          {conflicts.map(({ g, c }) => (
+            <span key={g.id}>
+              {conflictText(g, c)}
+              <Link to={`/schedule?show=${c.show.id}`}>Fix on the Schedule</Link>
+            </span>
+          ))}
+        </AlertBar>
       )}
 
       {notice && <div className="fc-sched-notice" role="status"><CheckCircleIcon size={16} /><span>{notice}</span></div>}
 
-      <div className="fc-board-filters">
-        <div className="fc-board-tabs" role="group" aria-label="Filter guests">
-          {FILTERS.map((f) => (
-            <button key={f.id} type="button" className={`fc-board-tab ${filter === f.id ? 'is-active' : ''}`} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}>
-              {f.label} <span>{counts[f.id]}</span>
-            </button>
-          ))}
-        </div>
-        <label className="fc-board-search">
-          <SearchIcon size={16} />
-          <input type="search" placeholder="Search guests, films, hotels or flights" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search guests" />
-        </label>
-      </div>
+      <Tabs
+        label="Filter guests"
+        value={filter}
+        onChange={setFilter}
+        items={FILTERS.map((f) => ({ id: f.id, label: f.label, count: counts[f.id] }))}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search guests, films, hotels or flights' }}
+      />
 
-      <div className="fc-guests-head" aria-hidden="true">
-        <span>Guest</span><span>Here for</span><span>Arrival</span><span>Hotel</span><span>Pickup</span><span>Status</span>
+      <div className="fc-gst-head" aria-hidden="true">
+        <span>Guest</span><span>Arrival</span><span>Hotel</span><span>Status</span><span />
       </div>
       {visible.length === 0 ? <p className="fc-comms-empty">No guests match.</p> : (
-        <ul className="fc-guests-list">
+        <ul className="fc-gst-list">
           {visible.map((g) => (
             <GuestRow
               key={g.id}
@@ -211,35 +213,40 @@ function GuestRow({ guest: g, conflict, onOpen, onAdvance, onEdit }) {
   const arrival = arrivalOf(g);
   const owner = g.pickup ? memberById(g.pickup) : null;
   const next = NEXT_STATUS[g.status];
+  const meta = [g.role, show && `${show.title} · ${show.start}`].filter(Boolean).join(' · ');
   return (
-    <li className={`fc-guests-row ${conflict ? 'is-conflict' : ''} ${here(g) ? 'is-here' : ''}`} onClick={onOpen}>
-      <span className="fc-guests-name">
-        <strong>{conflict && <WarningIcon size={13} />}{g.name}</strong>
-        <span className={`fc-guests-role role-${g.role.toLowerCase()}`}><i />{g.role}</span>
+    <li
+      className={`fc-gst-row fc-ui-row ${here(g) ? 'is-here' : ''}`}
+      onClick={onOpen}
+      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(); } }}
+      tabIndex={0}
+      aria-label={`${g.name}, ${g.role}`}
+    >
+      <span className="fc-gst-cell fc-gst-name">
+        <strong>{conflict && <WarningIcon size={14} className="fc-gst-warn" />}{g.name}</strong>
+        <small>{meta}</small>
       </span>
-      <span className="fc-guests-cell">
-        {show
-          ? <Link to={`/schedule?show=${show.id}`} className="fc-board-card-show" onClick={(e) => e.stopPropagation()} title="Open on the schedule"><PlaceIcon size={12} /><span>{show.title} · {show.start}</span></Link>
-          : <span className="fc-guests-muted">{g.role === 'Jury' ? 'Jury' : '—'}</span>}
+      <span className={`fc-gst-cell ${conflict ? 'is-danger' : ''}`}>
+        <span className="fc-gst-num">{whenLabel(arrival)}</span>
+        <small>{[arrival.flight, arrival.from && `from ${arrival.from}`].filter(Boolean).join(' · ') || '—'}</small>
       </span>
-      <span className={`fc-guests-cell fc-guests-arrival ${conflict ? 'is-danger' : ''}`}>
-        <span>{whenLabel(arrival)}</span>
-        <small>{[arrival.flight, arrival.from && `from ${arrival.from}`].filter(Boolean).join(' · ')}</small>
+      <span className="fc-gst-cell">
+        {g.hotel ? <><span>{g.hotel}</span><small>Room {g.room || '—'}</small></> : <span className="fc-gst-muted">No hotel</span>}
       </span>
-      <span className="fc-guests-cell">
-        {g.hotel ? <><span>{g.hotel}</span><small>Room {g.room || '—'}</small></> : <span className="fc-guests-muted">No hotel</span>}
+      <span className="fc-gst-cell">
+        <span><StatusChip tone={STATUS_TONE[g.status]}>{g.status}</StatusChip></span>
+        {needsPickup(g)
+          ? <small className="is-danger">Needs pickup</small>
+          : owner ? <small>Pickup: {owner.name}</small> : null}
       </span>
-      <span className="fc-guests-cell">
-        {owner
-          ? <span className="fc-board-avatar" title={`${owner.name} · ${owner.role}`}>{initialsOf(owner.name)}</span>
-          : needsPickup(g) ? <span className="fc-board-unassigned">Needs pickup</span> : <span className="fc-guests-muted">—</span>}
-      </span>
-      <span className="fc-guests-cell fc-guests-status-cell">
-        <span className={`fc-guests-status status-${g.status.replace(/\s+/g, '-').toLowerCase()}`}><i />{g.status}</span>
-        <span className="fc-guests-tools" onClick={(e) => e.stopPropagation()}>
-          {next && <button type="button" className="fc-board-move" onClick={() => onAdvance(next)}><ArrowForwardIcon size={13} /> {NEXT_LABEL[next]}</button>}
-          <button type="button" className="fc-board-move" onClick={onEdit}><EditIcon size={13} /> Edit</button>
-        </span>
+      <span className="fc-gst-actions">
+        <RowActions
+          primary={next ? { label: NEXT_LABEL[next], icon: <ArrowForwardIcon size={13} />, onClick: () => onAdvance(next) } : null}
+          more={[
+            { label: 'Open details', icon: <VisibilityIcon size={15} />, onClick: onOpen },
+            { label: 'Edit guest', icon: <EditIcon size={15} />, onClick: onEdit },
+          ]}
+        />
       </span>
     </li>
   );
@@ -267,8 +274,8 @@ function GuestDrawer({ guest: g, conflict, onClose, onEdit, onAdvance, onBadge }
           <div className="fc-drawer-title-area">
             <h2 className="fc-drawer-title">{g.name}</h2>
             <div className="fc-drawer-badge-row">
-              <span className={`fc-guests-role role-${g.role.toLowerCase()}`}><i />{g.role}</span>
-              <span className={`fc-guests-status status-${g.status.replace(/\s+/g, '-').toLowerCase()}`}><i />{g.status}</span>
+              <span className="fc-gst-role">{g.role}</span>
+              <StatusChip tone={STATUS_TONE[g.status]}>{g.status}</StatusChip>
             </div>
           </div>
           <div className="fc-sched-drawer-tools">

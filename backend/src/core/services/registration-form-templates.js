@@ -34,7 +34,143 @@ const DEFAULT_FAQS = [
   }
 ];
 
+// The form a festival gets until it saves its own in Settings › Audience. Festival-neutral on purpose:
+// the days, venue and dates are filled from the festival's own records (buildActiveSchema).
+const DEFAULT_TEMPLATE_KEY = 'standard_delegate';
+
 const PREBUILT_TEMPLATES = {
+  standard_delegate: {
+    template_key: 'standard_delegate',
+    name: 'Standard Delegate Template',
+    description: 'Festival-neutral delegate form: contact details, pass type and days, delegate category and consent.',
+    badge_label: 'Standard',
+    form_title: 'Delegate Registration',
+    form_subtitle: 'Full-Festival & Day Pass Registration',
+    policy_info: {
+      title: 'DELEGATE PASS POLICY',
+      points: [
+        'Full-Festival Pass is valid for all screenings on all days.',
+        'Day Passes are valid only for the days selected.',
+        'A pass does not guarantee a seat; seating is first come, first served.'
+      ],
+      faq_text: '',
+      faqs: []
+    },
+    venue_info: {
+      card_title: 'PASS COLLECTION AT THE VENUE:',
+      venue: '',
+      dates: '',
+      timing: '',
+      instructions: 'Show your serial number and a photo ID at the registration desk to collect your badge.'
+    },
+    fields: [
+      {
+        id: 'name',
+        key: 'name',
+        label: 'Full Name',
+        type: 'text',
+        required: true,
+        enabled: true,
+        is_core: true,
+        placeholder: 'Enter your full name'
+      },
+      {
+        id: 'email',
+        key: 'email',
+        label: 'Email Address',
+        type: 'email',
+        required: true,
+        enabled: true,
+        is_core: true,
+        placeholder: 'name@example.com'
+      },
+      {
+        id: 'phone',
+        key: 'phone',
+        label: 'Mobile Number',
+        type: 'phone',
+        required: true,
+        enabled: true,
+        is_core: true,
+        placeholder: '+91 98765 43210'
+      },
+      {
+        id: 'dob',
+        key: 'dob',
+        label: 'Date of Birth',
+        type: 'date',
+        required: false,
+        enabled: true,
+        placeholder: 'DD/MM/YYYY'
+      },
+      {
+        id: 'gender_identity',
+        key: 'gender_identity',
+        label: 'Gender',
+        type: 'radio',
+        required: false,
+        enabled: true,
+        options: ['Male', 'Female', 'Non-binary', 'Prefer not to say']
+      },
+      {
+        id: 'pass_type',
+        key: 'pass_type',
+        label: 'Pass Type',
+        type: 'select',
+        required: true,
+        enabled: true,
+        options: ['Full-Festival Pass', 'Day Pass'],
+        default_value: 'Full-Festival Pass'
+      },
+      {
+        id: 'pass_days',
+        key: 'pass_days',
+        label: 'Select Days Attending (if Day Pass)',
+        type: 'multi_checkbox',
+        required: false,
+        enabled: true,
+        options: [], // the festival's own days, filled in by buildActiveSchema
+        depends_on: { field: 'pass_type', value: 'Day Pass' }
+      },
+      {
+        id: 'delegate_category',
+        key: 'delegate_category',
+        label: 'Delegate Category',
+        type: 'select',
+        required: true,
+        enabled: true,
+        options: [] // the festival's own categories (audience_categories) are listed by the pages
+      },
+      {
+        id: 'receive_updates',
+        key: 'receive_updates',
+        label: 'I would like to receive updates about future festival events and announcements',
+        type: 'checkbox',
+        required: false,
+        enabled: true,
+        default_value: false
+      },
+      {
+        id: 'appear_in_attendee_list',
+        key: 'appear_in_attendee_list',
+        label: 'I agree to appear in the registered festival delegate directory',
+        type: 'checkbox',
+        required: false,
+        enabled: true,
+        default_value: false
+      },
+      {
+        id: 'legal_certification',
+        key: 'legal_certification',
+        label: 'I confirm that the information provided above is true and correct.',
+        type: 'legal_checkbox',
+        required: true,
+        enabled: true,
+        default_value: false
+      }
+    ]
+  },
+
   kashish_lgbtq: {
     template_key: 'kashish_lgbtq',
     name: 'KASHISH / LGBTQ+ Festival Template',
@@ -597,11 +733,90 @@ function getAvailableTemplates() {
  * Get a specific template by key
  */
 function getTemplateByKey(key) {
-  return PREBUILT_TEMPLATES[key] || PREBUILT_TEMPLATES.kashish_lgbtq;
+  return PREBUILT_TEMPLATES[key] || PREBUILT_TEMPLATES[DEFAULT_TEMPLATE_KEY];
+}
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+/** One label per festival day ("Fri 20 Nov"), start to end inclusive; [] without valid dates. */
+function festivalDayLabels(start, end) {
+  const s = start ? new Date(start) : null;
+  const e = end ? new Date(end) : s;
+  if (!s || Number.isNaN(s.getTime()) || !e || Number.isNaN(e.getTime()) || e < s) return [];
+  const days = [];
+  for (let d = new Date(s); d <= e && days.length < 31; d.setDate(d.getDate() + 1)) {
+    days.push(d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }));
+  }
+  return days;
+}
+
+/** film_festivals.film_festival_venue as text: it can be a JSON array of address parts. */
+function venueText(v) {
+  let value = v;
+  if (typeof value === 'string') {
+    try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) value = parsed; } catch { /* plain text */ }
+  }
+  if (Array.isArray(value)) return value.filter(Boolean).map(String).join(', ');
+  return value ? String(value) : '';
+}
+
+/** "20 Nov – 22 Nov 2026" from the festival's dates; '' without a valid start. */
+function festivalDateRange(start, end) {
+  const st = start ? new Date(start) : null;
+  const en = end ? new Date(end) : null;
+  const ok = (d) => d && !Number.isNaN(d.getTime());
+  const fmt = (d, opts) => d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', ...opts });
+  if (ok(st) && ok(en)) {
+    const sameYear = st.getFullYear() === en.getFullYear();
+    return `${fmt(st, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmt(en, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  }
+  return ok(st) ? fmt(st, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+}
+
+/**
+ * The form a page should use: the festival's saved form (missing parts filled from the template it was
+ * built on), or, when it has none, the standard template with the festival's own days, venue and dates.
+ * festival: { venue, start_date, end_date } from the festival's film_festivals row (all optional).
+ */
+function buildActiveSchema(saved, festival = {}) {
+  if (!saved || !Array.isArray(saved.fields)) {
+    const schema = clone(PREBUILT_TEMPLATES[DEFAULT_TEMPLATE_KEY]);
+    const daysField = schema.fields.find((f) => f.key === 'pass_days');
+    if (daysField) daysField.options = festivalDayLabels(festival.start_date, festival.end_date);
+    schema.venue_info.venue = venueText(festival.venue);
+    schema.venue_info.dates = festival.dates || festivalDateRange(festival.start_date, festival.end_date);
+    return schema;
+  }
+  const base = clone(PREBUILT_TEMPLATES[saved.template_key] || PREBUILT_TEMPLATES[DEFAULT_TEMPLATE_KEY]);
+  const schema = {
+    ...base,
+    ...saved,
+    policy_info: {
+      ...base.policy_info,
+      ...(saved.policy_info || {}),
+      faqs: (saved.policy_info && Array.isArray(saved.policy_info.faqs) && saved.policy_info.faqs.length > 0)
+        ? saved.policy_info.faqs
+        : (base.policy_info?.faqs || [])
+    },
+    venue_info: { ...base.venue_info, ...(saved.venue_info || {}) }
+  };
+  if (!schema.fields.some((f) => f.key === 'delegate_category')) {
+    const defaultField = base.fields.find((f) => f.key === 'delegate_category')
+      || PREBUILT_TEMPLATES[DEFAULT_TEMPLATE_KEY].fields.find((f) => f.key === 'delegate_category');
+    const passDaysIdx = schema.fields.findIndex((f) => f.key === 'pass_days');
+    schema.fields = [...schema.fields];
+    schema.fields.splice(passDaysIdx !== -1 ? passDaysIdx + 1 : schema.fields.length, 0, clone(defaultField));
+  }
+  return schema;
 }
 
 module.exports = {
   PREBUILT_TEMPLATES,
+  DEFAULT_TEMPLATE_KEY,
   getAvailableTemplates,
-  getTemplateByKey
+  getTemplateByKey,
+  buildActiveSchema,
+  festivalDayLabels,
+  festivalDateRange,
+  venueText
 };

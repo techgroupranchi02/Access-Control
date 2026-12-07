@@ -11,6 +11,8 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AddIcon, QrCodeScannerIcon, WarningIcon } from '../common/Icons';
 import { useCanViewRoster } from '../../hooks/useCanViewRoster';
+import { useNewLook } from '../../hooks/useNewLook';
+import { PageHeader, Tabs } from '../common/PageParts';
 
 const TABS = [
   { key: 'spot', label: 'On Spot Registration', to: '/registration/add', Icon: AddIcon },
@@ -22,6 +24,24 @@ export default function RegistrationHeader({ active, extraCrumb = null }) {
   const navigate = useNavigate();
   const canViewRoster = useCanViewRoster();
   const activeTab = TABS.find(t => t.key === active) || TABS[0];
+  const newLook = useNewLook();
+
+  // New page look (festivals in NEW_LOOK_EVENT_IDS): shared header and plain tabs, no breadcrumb or tagline
+  if (newLook) {
+    return (
+      <>
+        <PageHeader title="Registration" meta={extraCrumb || null} />
+        <div style={{ marginBottom: '20px' }}>
+          <Tabs
+            label="Registration"
+            value={activeTab.key}
+            onChange={(key) => { const t = TABS.find((x) => x.key === key); if (t && key !== activeTab.key) navigate(t.to); }}
+            items={TABS.map(({ key, label }) => ({ id: key, label }))}
+          />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

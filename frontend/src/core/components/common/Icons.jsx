@@ -618,3 +618,12 @@ export function ChecklistIcon({ size = 16, className = '', style = {} }) {
     </svg>
   );
 }
+
+/** Three dots: "More" menus (RowActions). */
+export function MoreHorizIcon({ size = 18, className = '', style = {} }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={`fc-icon ${className}`} style={{ flexShrink: 0, ...style }}>
+      <path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+    </svg>
+  );
+}

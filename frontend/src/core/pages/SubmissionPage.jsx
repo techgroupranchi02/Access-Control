@@ -1,5 +1,5 @@
 /**
- * SubmissionPage Component — Production Master Submissions Hub
+ * SubmissionPage Component: the Submissions list (shared page pieces, PageParts)
  * 
  * Features:
  * - 6-Stage Sequential Pipeline Stepper (Round 1: Screening ➔ Round 2: Consideration ➔ Official Selection Nominations ➔ Jury & Voting ➔ Finalist ➔ Winner)
@@ -40,13 +40,14 @@ import {
   CheckCircleIcon,
   ScheduleIcon,
   StarIcon,
-  EditIcon,
   AddIcon,
   ArrowForwardIcon,
   SettingsIcon,
-  FlagIcon
+  FlagIcon,
+  VisibilityIcon
 } from '../components/common/Icons';
 import { notify, confirmAction, promptText } from '../components/common/AppDialogs';
+import { PageHeader, RowActions } from '../components/common/PageParts';
 
 const STANDARD_FLAGS = [
   { id: 'flag-high-priority', label: 'High Priority', color: 'var(--fc-danger-text)' },
@@ -204,7 +205,6 @@ export default function SubmissionPage() {
   // Table Interaction
   const [selectedFilmIds, setSelectedFilmIds] = useState([]);
   const [expandedJurorRowIds, setExpandedJurorRowIds] = useState(new Set());
-  const [inlineCategoryEditingId, setInlineCategoryEditingId] = useState(null);
 
   // Modals & Drawers
   const [selectedFilm, setSelectedFilm] = useState(null);
@@ -562,21 +562,6 @@ export default function SubmissionPage() {
     });
   };
 
-  // Inline Category changer
-  const handleInlineCategoryChange = async (filmId, newCategory) => {
-    try {
-      await api.put(`/submissions/${filmId}/category`, { category: newCategory });
-      setSubmissions(prev =>
-        prev.map(s => s.id === filmId ? { ...s, category: newCategory } : s)
-      );
-      setInlineCategoryEditingId(null);
-      showToast(`Category updated to "${newCategory}"`);
-    } catch (err) {
-      console.error('Failed to update category:', err);
-      notify('Failed to update category.');
-    }
-  };
-
   // Direct Single Film Advance
   const handleAdvanceFilm = async (film) => {
     try {
@@ -702,21 +687,16 @@ export default function SubmissionPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="fc-page-header" style={{ marginBottom: '18px' }}>
-        <h1 className="fc-page-title">
-          {activeScope === 'activity'
-            ? (isJuryUser ? 'My Activity Log' : 'Festival Activity Log')
-            : (isJuryUser ? 'Assigned Submissions' : 'Submissions Hub')}
-        </h1>
-        {activeScope !== 'activity' && (
-          <p className="fc-page-subtitle">
-            {isJuryUser
-              ? `Your Jury Screening Queue · ${submissions.length} assigned ${submissions.length === 1 ? 'film' : 'films'}`
-              : `${counts.total != null ? counts.total : submissions.length} total entries`}
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title={activeScope === 'activity'
+          ? (isJuryUser ? 'My Activity Log' : 'Festival Activity Log')
+          : (isJuryUser ? 'Assigned Submissions' : 'Submissions')}
+        meta={activeScope !== 'activity'
+          ? (isJuryUser
+            ? `${submissions.length} assigned ${submissions.length === 1 ? 'film' : 'films'}`
+            : `${counts.total != null ? counts.total : submissions.length} films`)
+          : null}
+      />
 
       {/* ── HIGH-LEVEL SCOPE NAVIGATION TABS (All Films, New Submissions, Under Review, Rejected, Activity Log) ── */}
       <div className={`fc-scope-tabs-container ${canScrollLeft ? 'has-scroll-left' : ''} ${canScrollRight ? 'has-scroll-right' : ''}`}>
@@ -1239,7 +1219,10 @@ export default function SubmissionPage() {
 
                   return (
                     <React.Fragment key={film.id}>
-                      <tr className={`${isChecked ? 'selected' : ''} ${isRejected ? 'fc-rejected-film-row' : ''}`}>
+                      <tr
+                        className={`fc-sub-row ${isChecked ? 'selected' : ''} ${isRejected ? 'fc-rejected-film-row' : ''}`}
+                        onClick={() => { if (isJuryUser) navigate(`/submissions/${film.id}/review`); else handleOpenDetails(film); }}
+                      >
                         {/* Checkbox (Admin Only) */}
                         {!isJuryUser && (
                           <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
@@ -1253,16 +1236,7 @@ export default function SubmissionPage() {
                         )}
 
                         {/* Title & Director */}
-                        <td
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => {
-                            if (isJuryUser) {
-                              navigate(`/submissions/${film.id}/review`);
-                            } else {
-                              handleOpenDetails(film);
-                            }
-                          }}
-                        >
+                        <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             {isRejected && (
                               <CancelIcon size={16} style={{ color: '#ef4444', flexShrink: 0 }} />
@@ -1281,37 +1255,9 @@ export default function SubmissionPage() {
                           )}
                         </td>
 
-                        {/* Category with quick inline changer (Admin only editing) */}
-                        <td onClick={e => e.stopPropagation()}>
-                          {inlineCategoryEditingId === film.id && !isRejected && !isJuryUser ? (
-                            <select
-                              className="fc-select"
-                              style={{ padding: '2px 6px', fontSize: '11px' }}
-                              value={film.category || ''}
-                              onChange={(e) => handleInlineCategoryChange(film.id, e.target.value)}
-                              onBlur={() => setInlineCategoryEditingId(null)}
-                              autoFocus
-                            >
-                              {!film.category && <option value="" disabled>Choose a category</option>}
-                              {categoriesList.map(cat => (
-                                <option key={cat} value={cat}>{cat}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <span
-                              className="fc-category-pill"
-                              style={{ cursor: (!isRejected && !isJuryUser) ? 'pointer' : 'default', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                              title={isJuryUser ? 'Category' : (isRejected ? 'Category' : 'Click to edit category')}
-                              onClick={() => {
-                                if (!isRejected && !isJuryUser) setInlineCategoryEditingId(film.id);
-                              }}
-                            >
-                              {film.category || '—'}
-                              {!isRejected && !isJuryUser && (
-                                <EditIcon size={11} style={{ opacity: 0.6, marginLeft: '4px' }} />
-                              )}
-                            </span>
-                          )}
+                        {/* Category (changed from the film drawer) */}
+                        <td>
+                          <span className="fc-sub-category">{film.category || '—'}</span>
                         </td>
 
                         {/* Review Stage */}
@@ -1392,7 +1338,7 @@ export default function SubmissionPage() {
                             </td>
 
                             {/* Admin: Jury Assignment & Juror Breakdown Toggle */}
-                            <td>
+                            <td onClick={e => e.stopPropagation()}>
                               {(() => {
                                 const filmStage = pipelineStepper.find(s => 
                                   (film.review_state_id && Number(s.id) === Number(film.review_state_id)) ||
@@ -1416,7 +1362,7 @@ export default function SubmissionPage() {
                                       {totalJurorsCount > 0 ? (
                                         <button
                                           type="button"
-                                          className="fc-btn-subtle"
+                                          className="fc-btn-subtle fc-juror-link"
                                           onClick={() => toggleJurorExpand(film.id)}
                                           style={{
                                             fontSize: '11px',
@@ -1453,7 +1399,7 @@ export default function SubmissionPage() {
                                       {totalJurorsCount > 0 ? (
                                         <button
                                           type="button"
-                                          className="fc-btn-subtle"
+                                          className="fc-btn-subtle fc-juror-link"
                                           onClick={() => toggleJurorExpand(film.id)}
                                           style={{
                                             fontSize: '11px',
@@ -1485,7 +1431,7 @@ export default function SubmissionPage() {
                                     {totalJurorsCount > 0 ? (
                                       <button
                                         type="button"
-                                        className="fc-btn-subtle"
+                                        className="fc-btn-subtle fc-juror-link"
                                         onClick={() => toggleJurorExpand(film.id)}
                                         style={{
                                           fontSize: '11px',
@@ -1589,23 +1535,12 @@ export default function SubmissionPage() {
                                 <span>{isCompletedByMe ? 'Edit Review' : 'Rate & Review'}</span>
                               </button>
                             ) : (
-                              <button
-                                type="button"
-                                className="fc-btn fc-btn-outline fc-btn-sm"
-                                onClick={() => handleOpenDetails(film)}
-                              >
-                                View
-                              </button>
-                            )}
-
-                            {!isJuryUser && !isRejected && (
-                              <button
-                                type="button"
-                                className="fc-btn fc-btn-danger-light fc-btn-sm"
-                                onClick={() => setRejectingFilm(film)}
-                              >
-                                Reject
-                              </button>
+                              <RowActions
+                                more={[
+                                  { label: 'View details', icon: <VisibilityIcon size={15} />, onClick: () => handleOpenDetails(film) },
+                                  ...(!isRejected ? [{ label: 'Reject film', icon: <CancelIcon size={15} />, danger: true, onClick: () => setRejectingFilm(film) }] : []),
+                                ]}
+                              />
                             )}
                           </div>
                         </td>
@@ -1952,14 +1887,6 @@ export default function SubmissionPage() {
                       </button>
                     ) : (
                       <>
-                        <button
-                          type="button"
-                          className="fc-btn fc-btn-outline fc-btn-sm fc-mfc-action-btn"
-                          onClick={() => handleOpenDetails(film)}
-                        >
-                          View Details
-                        </button>
-
                         {!isRejected && stageName !== 'Winner' && (
                           <button
                             type="button"
@@ -1970,16 +1897,12 @@ export default function SubmissionPage() {
                             <span>Advance</span>
                           </button>
                         )}
-
-                        {!isRejected && (
-                          <button
-                            type="button"
-                            className="fc-btn fc-btn-danger-light fc-btn-sm fc-mfc-action-btn"
-                            onClick={() => setRejectingFilm(film)}
-                          >
-                            Reject
-                          </button>
-                        )}
+                        <RowActions
+                          more={[
+                            { label: 'View details', icon: <VisibilityIcon size={15} />, onClick: () => handleOpenDetails(film) },
+                            ...(!isRejected ? [{ label: 'Reject film', icon: <CancelIcon size={15} />, danger: true, onClick: () => setRejectingFilm(film) }] : []),
+                          ]}
+                        />
                       </>
                     )}
                   </div>

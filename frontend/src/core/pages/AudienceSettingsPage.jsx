@@ -2012,7 +2012,7 @@ export default function AudienceSettingsPage() {
       <div className="fc-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h1 className="fc-page-title" style={{ fontSize: '1.85rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
-            Audience & Delegate Operations
+            Audience & Delegate Settings
           </h1>
           <p className="fc-page-subtitle" style={{ color: 'var(--fc-text-muted)', marginTop: '6px', fontSize: '0.9rem' }}>
             Delegate accreditation builder, pre-built industry templates, categories, quotas, and voting parameters

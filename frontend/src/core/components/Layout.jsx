@@ -11,7 +11,7 @@ import Sidebar from './Sidebar';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
 
 export default function Layout() {
-  const { currentFestival, openFestivalModal } = useFestivalConfig();
+  const { currentFestival, openFestivalModal, demo } = useFestivalConfig();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const location = useLocation();
@@ -72,7 +72,7 @@ export default function Layout() {
         onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
-      <main ref={mainViewportRef} className="fc-main-viewport">
+      <main ref={mainViewportRef} className={`fc-main-viewport${demo?.newLook ? ' fc-look-v2' : ''}`}>
         {/* Mobile Top Header (Hidden on Desktop, Visible on <= 768px) */}
         <header className={`fc-mobile-header ${!isHeaderVisible ? 'is-hidden' : ''}`}>
           <button

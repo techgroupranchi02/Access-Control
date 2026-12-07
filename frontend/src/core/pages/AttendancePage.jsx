@@ -26,6 +26,8 @@ import {
   LockIcon,
   FileDownloadIcon
 } from '../components/common/Icons';
+import { PageHeader } from '../components/common/PageParts';
+import { useNewLook } from '../hooks/useNewLook';
 import { usePermissions } from '../hooks/usePermissions';
 import { notify } from '../components/common/AppDialogs';
 import { attendeeLabel } from '../utils/attendeeDisplay';
@@ -78,6 +80,7 @@ const readLogPageSize = () => {
 };
 
 export default function AttendancePage() {
+  const newLook = useNewLook();
   const [screenings, setScreenings] = useState([]);
   const [selectedScreening, setSelectedScreening] = useState('');
   // Downloads (attendance:export): show summary as CSV / PDF, and the selected show's check-ins as CSV
@@ -451,7 +454,25 @@ export default function AttendancePage() {
 
     return (
       <div className="fc-attendance-page">
-        {/* Page Header */}
+        {newLook ? (
+          <PageHeader
+            title="Attendance"
+            meta="Scan badges at the venue door"
+            actions={canExport ? (
+              <div className="fc-att-exports" role="group" aria-label="Download the show summary">
+                <span className="fc-att-exports-label">Show summary</span>
+                <button type="button" className="fc-sched-quiet-btn fc-att-export-btn" disabled={Boolean(downloading)} title="Every show with its check-ins, as a spreadsheet"
+                  onClick={() => download('csv', '/attendance/shows/summary/export', { format: 'csv' }, 'show-attendance.csv')}>
+                  <FileDownloadIcon size={15} /> {downloading === 'csv' ? 'Preparing…' : 'CSV'}
+                </button>
+                <button type="button" className="fc-sched-quiet-btn fc-att-export-btn" disabled={Boolean(downloading)} title="Every show with its check-ins, as a printable report"
+                  onClick={() => download('pdf', '/attendance/shows/summary/export', { format: 'pdf' }, 'show-attendance.pdf')}>
+                  <FileDownloadIcon size={15} /> {downloading === 'pdf' ? 'Preparing…' : 'PDF'}
+                </button>
+              </div>
+            ) : null}
+          />
+        ) : (
         <div className="fc-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '24px' }}>
           <div>
             <h1 className="fc-page-title" style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
@@ -475,6 +496,7 @@ export default function AttendancePage() {
             </div>
           )}
         </div>
+        )}
 
         {/* Main Grid: Scanner Console + Live Log Feed */}
         <div className="fc-console-grid" style={{ display: 'grid', gap: '24px' }}>

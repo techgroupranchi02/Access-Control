@@ -14,6 +14,8 @@ import {
   CheckCircleIcon,
   CloseIcon,
 } from '../components/common/Icons';
+import { PageHeader, StatRow } from '../components/common/PageParts';
+import { useNewLook } from '../hooks/useNewLook';
 import RevenueByTier from '../components/payouts/RevenueByTier';
 import { notify } from '../components/common/AppDialogs';
 
@@ -197,6 +199,7 @@ function CouponNote({ row }) {
 }
 
 export default function PaymentsPage() {
+  const newLook = useNewLook();
   const { currentFestival } = useFestivalConfig();
   const { isDark } = useTheme();
 
@@ -416,7 +419,24 @@ export default function PaymentsPage() {
 
   return (
     <div className="animate-fade-in" style={{ width: '100%', padding: '0 0 32px 0' }}>
-      {/* ── Page Header: title + settlement account ─────────────────── */}
+      {newLook ? (
+        <PageHeader
+          title="Payouts"
+          meta="Submission fees, deductions and transfers to your bank"
+          actions={hasBank && (
+          <button
+            type="button"
+            className="fc-pay-bank-pill"
+            onClick={() => setShowBankDialog(true)}
+            aria-haspopup="dialog"
+            title="View settlement bank account details"
+          >
+            <BankIcon size={16} style={{ flexShrink: 0 }} />
+            <span>Settlement: {bankName}{maskedAcc ? ` (${maskedAcc})` : ''}</span>
+          </button>
+        )}
+        />
+      ) : (
       <div style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <h1 style={{ fontSize: '24px', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
           Payouts
@@ -434,8 +454,21 @@ export default function PaymentsPage() {
           </button>
         )}
       </div>
+      )}
 
-      {/* ── 4 Metric KPI Summary Cards ──────────────────────────────── */}
+      {newLook ? (
+        <StatRow
+          items={[
+            { label: 'Submissions', value: Number(kpis.total_submissions || 0).toLocaleString() },
+            {
+              label: 'Gross revenue', value: `₹${Number(kpis.gross_revenue || 0).toLocaleString('en-IN')}`,
+              note: Number(kpis.refunded_count || 0) > 0 ? `Excludes ₹${Number(kpis.total_refunded_amount || 0).toLocaleString('en-IN')} refunded` : 'Submission fees',
+            },
+            { label: 'Deductions', value: `−₹${Number(kpis.total_deductions || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, note: 'ffesti Plus fee, gateway and taxes' },
+            { label: 'Net settled to bank', value: `₹${Number(kpis.net_settled_to_bank || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, note: hasBank ? [bankName, maskedAcc].filter(Boolean).join(' ') : 'No bank account linked' },
+          ]}
+        />
+      ) : (
       <div
         className="fc-pay-kpis"
         style={{
@@ -613,6 +646,7 @@ export default function PaymentsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ── Revenue by deadline tier (real payments; moved here from Analytics) ── */}
       <RevenueByTier grossRevenue={kpis.gross_revenue} />

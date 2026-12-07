@@ -134,6 +134,9 @@ const env = {
   // Presentation pages with demo data (Schedule, Tasks Board, Sponsors, Guests, Communications, Discovery, Analytics):
   // shown only for these festivals; every other festival sees "Coming soon" (ADR 0011 Amendment 2). Never set in production.
   demoPagesEventIds: (process.env.DEMO_PAGES_EVENT_IDS || '').split(',').map((v) => parseInt(v.trim(), 10)).filter(Number.isFinite),
+  // Festivals that get the new page look on real-data pages (Voting, Attendance, Registration, Payouts, Team) while it
+  // is tried out (docs/design.md § 7.10). Event ids, comma separated; unset = nobody.
+  newLookEventIds: (process.env.NEW_LOOK_EVENT_IDS || '').split(',').map((v) => parseInt(v.trim(), 10)).filter(Number.isFinite),
 };
 
 module.exports = env;

@@ -15,7 +15,9 @@ import { Link } from 'react-router-dom';
 import {
   AddIcon, EditIcon, DeleteIcon, CloseIcon, MailIcon, PlaceIcon, CheckCircleIcon, ArrowForwardIcon, UndoIcon,
 } from '../components/common/Icons';
-import { DEMO_VENUES, DEMO_DAYS, dateOfDay, getDemoShows, showsForDay } from '../data/demoSchedule';
+import { PageHeader, StatRow, StatusChip, RowActions } from '../components/common/PageParts';
+import { confirmAction } from '../components/common/AppDialogs';
+import { DEMO_DAYS, dateOfDay, getDemoShows, showsForDay } from '../data/demoSchedule';
 import { DEMO_TEAM, memberById, initialsOf } from '../data/demoTasks';
 import {
   SPONSOR_TIERS, DELIVERABLE_STATUSES, DELIVERABLE_CATEGORIES,
@@ -23,10 +25,10 @@ import {
 } from '../data/demoSponsors';
 
 const NEXT_STATUS = { 'To Do': 'In Progress', 'In Progress': 'Done' };
+const STATUS_TONE = { 'To Do': 'neutral', 'In Progress': 'info', Done: 'success' };
 const TIER_ORDER = Object.fromEntries(SPONSOR_TIERS.map((t, i) => [t, i]));
 const PRE_FESTIVAL_DAYS = 14; // how far before Day 1 a deliverable can be due in the form
 
-const venueName = (id) => DEMO_VENUES.find((v) => v.id === id)?.name || '';
 const showById = (id) => getDemoShows().find((s) => s.id === id) || null;
 
 function dueLabel(due) {
@@ -130,27 +132,24 @@ export default function SponsorsPage() {
 
   return (
     <div className="fc-sponsors-page">
-      {/* Header */}
-      <div className="fc-page-header">
-        <div>
-          <h1 className="fc-page-title">Sponsors</h1>
-        </div>
-        <button type="button" className="fc-btn-primary fc-spons-add" onClick={() => setSponsorForm({ mode: 'add', sponsor: null })}>
-          <AddIcon size={16} /> Add sponsor
-        </button>
-      </div>
+      <PageHeader
+        title="Sponsors"
+        meta={`${sponsors.length} ${sponsors.length === 1 ? 'sponsor' : 'sponsors'} · ${totals.deliverables} deliverables`}
+        actions={(
+          <button type="button" className="fc-btn-primary" onClick={() => setSponsorForm({ mode: 'add', sponsor: null })}>
+            <AddIcon size={16} /> Add sponsor
+          </button>
+        )}
+      />
 
-      {/* Summary: one line of text */}
-      <div className="fc-board-summary">
-        <div className="fc-board-progress" aria-label={`${receivedPct}% of committed money received`}>
-          <div className="fc-board-progress-bar"><span style={{ width: `${receivedPct}%` }} /></div>
-          <span className="fc-board-progress-text"><strong>{formatMoney(totals.received)}</strong> received of {formatMoney(totals.committed)}</span>
-        </div>
-        <div className="fc-board-stats">
-          <span><strong>{totals.done}</strong> of {totals.deliverables} deliverables done</span>
-          <span className={totals.overdue ? 'is-danger' : ''}><strong>{totals.overdue}</strong> overdue</span>
-        </div>
-      </div>
+      <StatRow
+        items={[
+          { label: 'Received', value: formatMoney(totals.received), note: `${receivedPct}% of ${formatMoney(totals.committed)} committed` },
+          { label: 'Still to come', value: formatMoney(Math.max(totals.committed - totals.received, 0)), note: 'Committed, not received yet' },
+          { label: 'Deliverables done', value: `${totals.done} of ${totals.deliverables}`, note: `${totals.deliverables - totals.done} still open` },
+          { label: 'Overdue', value: totals.overdue, tone: totals.overdue ? 'danger' : undefined, note: 'Deliverables past their due time' },
+        ]}
+      />
 
       {sponsors.length === 0 ? (
         <div className="fc-spons-empty">
@@ -171,11 +170,9 @@ export default function SponsorsPage() {
                   onClick={() => { setSelectedId(s.id); setConfirmDelete(false); }}
                   aria-current={selected?.id === s.id ? 'true' : undefined}
                 >
-                  <span className="fc-spons-item-top">
-                    <span className="fc-spons-item-name">{s.name}</span>
-                    <span className={`fc-spons-tier tier-${s.tier.toLowerCase()}`}><i />{s.tier}</span>
-                  </span>
+                  <span className="fc-spons-item-name">{s.name}</span>
                   <span className="fc-spons-item-meta">
+                    <span>{s.tier}</span>
                     <span>{formatMoney(s.committed)}</span>
                     <span>{p.done}/{p.total} done</span>
                     {p.overdue > 0 && <span className="is-danger">{p.overdue} overdue</span>}
@@ -192,7 +189,7 @@ export default function SponsorsPage() {
                 <div className="fc-spons-detail-title">
                   <h2>{selected.name}</h2>
                   <p>
-                    <span className={`fc-spons-tier tier-${selected.tier.toLowerCase()}`}><i />{selected.tier} sponsor</span>
+                    <span>{selected.tier} sponsor</span>
                     {selected.contact && <span>{selected.contact}</span>}
                     {selected.email && <a href={`mailto:${selected.email}`} className="fc-spons-mail"><MailIcon size={13} /> {selected.email}</a>}
                   </p>
@@ -205,10 +202,12 @@ export default function SponsorsPage() {
                       <button type="button" className="fc-sched-link" onClick={() => setConfirmDelete(false)}>Keep</button>
                     </span>
                   ) : (
-                    <>
-                      <button type="button" className="fc-sched-tool-btn" onClick={() => setSponsorForm({ mode: 'edit', sponsor: selected })}><EditIcon size={15} /> Edit</button>
-                      <button type="button" className="fc-sched-tool-btn is-danger" onClick={() => setConfirmDelete(true)}><DeleteIcon size={15} /> Delete</button>
-                    </>
+                    <RowActions
+                      more={[
+                        { label: 'Edit sponsor', icon: <EditIcon size={15} />, onClick: () => setSponsorForm({ mode: 'edit', sponsor: selected }) },
+                        { label: 'Delete sponsor', icon: <DeleteIcon size={15} />, danger: true, onClick: () => setConfirmDelete(true) },
+                      ]}
+                    />
                   )}
                 </div>
               </header>
@@ -236,6 +235,7 @@ export default function SponsorsPage() {
                         state={deliverableState(d, now)}
                         onMove={(status) => moveDeliverable(d.id, status)}
                         onEdit={() => setDeliverableForm({ mode: 'edit', deliverable: d })}
+                        onDelete={async () => { if (await confirmAction(`Delete “${d.title}”?`, { title: 'Delete deliverable', confirmLabel: 'Delete', danger: true })) deleteDeliverable(d.id); }}
                       />
                     ))}
                 </ul>
@@ -269,45 +269,48 @@ function MoneyLine({ sponsor }) {
     <div className="fc-spons-money">
       <div className="fc-spons-money-bar"><span style={{ width: `${pct}%` }} /></div>
       <span><strong>{formatMoney(sponsor.received)}</strong> received of {formatMoney(sponsor.committed)}</span>
-      {due > 0 ? <span className="is-pending">{formatMoney(due)} still to come</span> : <span className="is-paid"><CheckCircleIcon size={13} /> Paid in full</span>}
+      {due > 0 ? <span>{formatMoney(due)} still to come</span> : <span className="is-paid"><CheckCircleIcon size={13} /> Paid in full</span>}
     </div>
   );
 }
 
-function DeliverableRow({ deliverable: d, state, onMove, onEdit }) {
+function DeliverableRow({ deliverable: d, state, onMove, onEdit, onDelete }) {
   const show = d.showId ? showById(d.showId) : null;
   const owner = d.owner ? memberById(d.owner) : null;
   const next = NEXT_STATUS[d.status];
   const done = d.status === 'Done';
+  const primary = next
+    ? { label: next === 'Done' ? 'Mark done' : 'Start', icon: next === 'Done' ? <CheckCircleIcon size={14} /> : <ArrowForwardIcon size={14} />, onClick: () => onMove(next) }
+    : { label: 'Reopen', icon: <UndoIcon size={14} />, onClick: () => onMove('In Progress') };
 
   return (
-    <li className={`fc-spons-row status-${d.status.replace(/\s+/g, '-').toLowerCase()} ${state ? `is-${state}` : ''}`}>
-      <span className="fc-spons-row-dot" title={d.status} />
+    <li className={`fc-spons-row fc-ui-row status-${d.status.replace(/\s+/g, '-').toLowerCase()}`}>
       <div className="fc-spons-row-main">
         <span className="fc-spons-row-title">{d.title}</span>
         <span className="fc-spons-row-meta">
-          <span>{d.category}</span>
-          <span className={`fc-spons-due ${state ? `is-${state}` : ''}`}>
-            {done ? 'Done' : `${state === 'overdue' ? 'Overdue · ' : state === 'soon' ? 'Due soon · ' : 'Due '}${dueLabel(d.due)}`}
+          <span className={`fc-spons-due ${state && !done ? `is-${state}` : ''}`}>
+            {done ? 'Done' : `${state === 'overdue' ? 'Overdue · ' : 'Due '}${dueLabel(d.due)}`}
           </span>
+          <span>{d.category}</span>
           {show && (
             <Link to={`/schedule?show=${show.id}`} className="fc-board-card-show" title="Open on the schedule">
-              <PlaceIcon size={12} /><span>{show.title} · {venueName(show.venue)} · {show.start}</span>
+              <PlaceIcon size={12} /><span>{show.title} · {show.start}</span>
             </Link>
           )}
         </span>
       </div>
       <div className="fc-spons-row-end">
-        <span className={`fc-spons-status status-${d.status.replace(/\s+/g, '-').toLowerCase()}`}>{d.status}</span>
-        <span className="fc-spons-row-tools">
-          {next
-            ? <button type="button" className="fc-board-move" onClick={onMove.bind(null, next)}>{next === 'Done' ? <><CheckCircleIcon size={14} /> Mark done</> : <><ArrowForwardIcon size={14} /> Start</>}</button>
-            : <button type="button" className="fc-board-move" onClick={onMove.bind(null, 'In Progress')}><UndoIcon size={14} /> Reopen</button>}
-          <button type="button" className="fc-board-move" onClick={onEdit} aria-label={`Edit ${d.title}`}><EditIcon size={14} /> Edit</button>
-        </span>
+        <StatusChip tone={STATUS_TONE[d.status]}>{d.status}</StatusChip>
+        <RowActions
+          primary={primary}
+          more={[
+            { label: 'Edit deliverable', icon: <EditIcon size={15} />, onClick: onEdit },
+            { label: 'Delete deliverable', icon: <DeleteIcon size={15} />, danger: true, onClick: onDelete },
+          ]}
+        />
         {owner
           ? <span className="fc-board-avatar" title={`${owner.name} · ${owner.role}`}>{initialsOf(owner.name)}</span>
-          : <span className="fc-board-unassigned">No owner</span>}
+          : <span className="fc-spons-noowner" title="No owner">—</span>}
       </div>
     </li>
   );

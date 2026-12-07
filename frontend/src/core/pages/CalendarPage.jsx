@@ -19,6 +19,7 @@ import {
   WarningIcon, PlaceIcon, ScheduleIcon, PersonIcon, CloseIcon, MovieIcon, CalendarTodayIcon,
   EditIcon, AddIcon, FlashOnIcon, DeleteIcon, CheckCircleIcon, ArrowForwardIcon, UndoIcon, GroupIcon,
 } from '../components/common/Icons';
+import { PageHeader, StatRow, AlertBar } from '../components/common/PageParts';
 import {
   DEMO_DAYS, DEMO_VENUES, SHOW_TYPES, GUEST_BUFFER_MIN,
   showsForDay, dayRange, findConflicts, minutesOf, clockOf, dateOfDay,
@@ -185,29 +186,20 @@ export default function CalendarPage() {
 
   return (
     <div className="fc-schedule-page">
-      {/* Tasks module sub-pages */}
-      <div className="fc-sched-subnav">
-        <Link to="/tasks" className="fc-sched-subnav-link">Tasks Board</Link>
-        <Link to="/schedule" className="fc-sched-subnav-link is-active" aria-current="page">Schedule</Link>
-      </div>
-
-      {/* Header */}
-      <div className="fc-sched-header">
-        <div>
-          <h1 className="fc-page-title">Festival Schedule</h1>
-          <p className="fc-page-subtitle">
-            {days.length} days · {DEMO_VENUES.length} venues · {totalShows} shows
-          </p>
-        </div>
-        <div className="fc-sched-actions">
-          <button type="button" className="fc-sched-add-btn" onClick={() => openAdd()}>
-            <AddIcon size={16} /> Add show
-          </button>
-          <button type="button" className="fc-sched-ai-btn" onClick={() => setAiOpen(true)}>
-            <FlashOnIcon size={16} /> Optimize by AI
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Schedule"
+        meta={`${days.length} days · ${DEMO_VENUES.length} venues · ${totalShows} shows`}
+        actions={(
+          <>
+            <button type="button" className="fc-sched-quiet-btn fc-sched-ai-quiet" onClick={() => setAiOpen(true)}>
+              <FlashOnIcon size={16} /> Optimize by AI
+            </button>
+            <button type="button" className="fc-btn-primary" onClick={() => openAdd()}>
+              <AddIcon size={16} /> Add show
+            </button>
+          </>
+        )}
+      />
 
       {/* Days */}
       <div className="fc-sched-days" role="tablist" aria-label="Festival days">
@@ -230,14 +222,13 @@ export default function CalendarPage() {
       </div>
 
       {/* Day summary */}
-      <div className="fc-sched-stats">
-        <span className="fc-sched-stats-date"><CalendarTodayIcon size={15} /> {longDateLabel(day.date)}</span>
-        {stats.map((s) => (
-          <span key={s.label} className={`fc-sched-stat ${s.danger ? 'is-danger' : ''}`}>
-            <strong>{s.value}</strong> {s.label}
-          </span>
-        ))}
-      </div>
+      <StatRow
+        items={[
+          { label: longDateLabel(day.date), value: `${stats[0].value} shows`, note: `${stats[1].value} screenings · ${stats[2].value} panels & ceremonies` },
+          { label: 'Guests arriving', value: stats[3].value, note: 'Listed on today’s shows' },
+          { label: stats[4].label, value: stats[4].value, tone: stats[4].danger ? 'danger' : undefined, note: stats[4].value ? 'Open the show to fix it' : 'Nothing clashes' },
+        ]}
+      />
 
       {/* Last change, with Undo */}
       {notice && (
@@ -252,17 +243,14 @@ export default function CalendarPage() {
 
       {/* Conflicts */}
       {day.conflicts.length > 0 && (
-        <div className="fc-sched-conflicts" role="alert">
-          <WarningIcon size={18} className="fc-sched-conflicts-icon" />
-          <div className="fc-sched-conflicts-list">
-            {day.conflicts.map((c) => (
-              <div key={c.id} className="fc-sched-conflict">
-                <span>{conflictText(c)}</span>
-                <button type="button" className="fc-sched-link" onClick={() => setOpenShowId(c.show.id)}>View</button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <AlertBar tone="danger">
+          {day.conflicts.map((c) => (
+            <span key={c.id}>
+              {conflictText(c)}
+              <button type="button" className="fc-ui-link" onClick={() => setOpenShowId(c.show.id)}>View</button>
+            </span>
+          ))}
+        </AlertBar>
       )}
 
       {/* Timeline */}

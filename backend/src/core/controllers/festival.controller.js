@@ -59,6 +59,8 @@ async function getConfig(req, res) {
         submissions: env.demoSubmissionsEventIds.includes(festivalId),
         dashboard: env.demoDashboardEventIds.includes(festivalId),
         pages: env.demoPagesEventIds.includes(festivalId),
+        // New page look on the real-data pages, per festival while it is tried out (NEW_LOOK_EVENT_IDS)
+        newLook: env.newLookEventIds.includes(festivalId),
       },
     });
   } catch (error) {
