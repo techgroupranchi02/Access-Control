@@ -12,6 +12,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { CheckCircleIcon } from '../components/common/Icons';
+import { PageHeader, Tabs } from '../components/common/PageParts';
 import { getComms, saveComms, CHANNELS } from '../data/demoComms';
 import ChannelsTab from '../components/communications/ChannelsTab';
 import PostsTab from '../components/communications/PostsTab';
@@ -57,28 +58,14 @@ export default function ChatPage() {
 
   return (
     <div className="fc-comms-page">
-      <div className="fc-page-header">
-        <div>
-          <h1 className="fc-page-title">Communications</h1>
-        </div>
-      </div>
+      <PageHeader title="Communications" meta={`${CHANNELS.length} team channels · ${comms.posts.length} festival posts · ${comms.announcements.length} announcements`} />
 
-      <div className="fc-board-filters fc-comms-tabs">
-        <div className="fc-board-tabs" role="tablist" aria-label="Communications">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              className={`fc-board-tab ${tab === t.id ? 'is-active' : ''}`}
-              onClick={() => { setSearchParams(t.id === TABS[0].id ? {} : { tab: t.id }, { replace: true }); setNotice(null); }}
-            >
-              {t.label}{counts[t.id] != null && <span>{counts[t.id]}</span>}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Tabs
+        label="Communications"
+        value={tab}
+        onChange={(id) => { setSearchParams(id === TABS[0].id ? {} : { tab: id }, { replace: true }); setNotice(null); }}
+        items={TABS.map((t) => ({ id: t.id, label: t.label, count: counts[t.id] }))}
+      />
 
       {notice && (
         <div className="fc-sched-notice" role="status"><CheckCircleIcon size={16} /><span>{notice}</span></div>

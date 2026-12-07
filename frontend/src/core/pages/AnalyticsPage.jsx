@@ -15,6 +15,7 @@ import { useSearchParams } from 'react-router-dom';
 import { FestivalContext } from '../context/FestivalContext';
 import { FileDownloadIcon, PrintIcon, CheckCircleIcon } from '../components/common/Icons';
 import { computeAnalytics, csvRows } from '../data/demoAnalytics';
+import { PageHeader, Tabs } from '../components/common/PageParts';
 import GrowthTab from '../components/analytics/GrowthTab';
 import SubmissionsTab from '../components/analytics/SubmissionsTab';
 
@@ -92,37 +93,23 @@ export default function AnalyticsPage() {
 
   return (
     <div className="fc-ana-page">
-      <div className="fc-page-header">
-        <div>
-          <h1 className="fc-page-title">Analytics</h1>
-          <p className="fc-page-subtitle">
-            {festivalName ? `${festivalName} · ` : ''}submissions {a.season.opens} – {a.season.closes}
-          </p>
-        </div>
-        {canExport && (
-          <div className="fc-ana-actions">
+      <PageHeader
+        title="Analytics"
+        meta={`Submissions ${a.season.opens} – ${a.season.closes}`}
+        actions={canExport ? (
+          <>
             <button type="button" className="fc-sched-quiet-btn fc-ana-export" onClick={exportPdf}><PrintIcon size={15} /> Export PDF</button>
             <button type="button" className="fc-sched-quiet-btn fc-ana-export" onClick={exportCsv}><FileDownloadIcon size={15} /> Export CSV</button>
-          </div>
-        )}
-      </div>
+          </>
+        ) : null}
+      />
 
-      <div className="fc-board-filters fc-ana-tabs">
-        <div className="fc-board-tabs" role="tablist" aria-label="Analytics">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              className={`fc-board-tab ${tab === t.id ? 'is-active' : ''}`}
-              onClick={() => setSearchParams(t.id === TABS[0].id ? {} : { tab: t.id }, { replace: true })}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Tabs
+        label="Analytics"
+        value={tab}
+        onChange={(id) => setSearchParams(id === TABS[0].id ? {} : { tab: id }, { replace: true })}
+        items={TABS}
+      />
 
       {notice && <div className="fc-sched-notice" role="status"><CheckCircleIcon size={16} /><span>{notice}</span></div>}
 

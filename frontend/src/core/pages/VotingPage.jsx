@@ -35,6 +35,8 @@ import {
   OpenInNewIcon, StarBorderIcon
 } from '../components/common/Icons';
 import { notify, confirmAction, promptText } from '../components/common/AppDialogs';
+import { PageHeader, Tabs, AlertBar } from '../components/common/PageParts';
+import { useNewLook } from '../hooks/useNewLook';
 
 // Helper to format screening date and times safely
 const formatScreeningSchedule = (dateStr, startStr, endStr) => {
@@ -59,6 +61,7 @@ export default function VotingPage() {
   const { currentFestival } = useFestivalConfig();
   const { canAny } = usePermissions();
   const canEditSettings = canAny(['settings.manage', 'settings:manage']);
+  const newLook = useNewLook();
   // 'freecomers' (screening QR voting) or 'kashish' (votes come from the Kashish app, docs/adr/0004)
   const [voteSource, setVoteSource] = useState(null);
   const [kashishInitial, setKashishInitial] = useState(null);
@@ -248,6 +251,7 @@ export default function VotingPage() {
   if (voteSource === 'kashish') {
     return (
       <div className="fc-voting-page" style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
+        {newLook ? <PageHeader title="Voting" meta="Audience Choice votes from the Kashish Pride app" /> : (
         <div className="fc-page-header" style={{ marginBottom: '20px' }}>
           <h1 className="fc-page-title" style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
             Voting
@@ -256,6 +260,7 @@ export default function VotingPage() {
             Audience Choice leaderboard from votes cast in the Kashish Pride app
           </p>
         </div>
+        )}
         <KashishVotingBoard initialData={kashishInitial} festivalId={currentFestival?.id} />
       </div>
     );
@@ -263,7 +268,32 @@ export default function VotingPage() {
 
   return (
     <div className="fc-voting-page" style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
-      {/* Page Header */}
+      {newLook ? (
+        <>
+          <PageHeader title="Voting" meta="Audience votes from screening QR codes" />
+          {canEditSettings && (
+            <AlertBar tone="info">
+              <span>
+                If this festival's votes come from the Kashish Pride app, change “Where audience votes come from” in Settings › Audience › Voting Rules.
+                <Link to="/settings/audience">Open Voting Rules</Link>
+              </span>
+            </AlertBar>
+          )}
+          <div style={{ marginBottom: '20px' }}>
+            <Tabs
+              label="Voting"
+              value={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { id: 'controller', label: 'Screening windows', count: screenings.length },
+                { id: 'leaderboard', label: 'Live leaderboard', count: leaderboard.length },
+                { id: 'fraud', label: 'Fraud audit', count: flaggedVotes.length },
+                { id: 'reviews', label: 'Delegate reviews', count: pendingReviewsCount || null },
+              ]}
+            />
+          </div>
+        </>
+      ) : (
       <div className="fc-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h1 className="fc-page-title" style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--fc-text-main)' }}>
@@ -383,6 +413,7 @@ export default function VotingPage() {
           </button>
         </div>
       </div>
+      )}
 
       {/* ── TAB 1: SCREENING CONTROLLER ─────────────────────────────────────── */}
       {activeTab === 'controller' && (

@@ -14,8 +14,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  SearchIcon, StarIcon, StarBorderIcon, TrophyIcon, CheckCircleIcon, CloseIcon, InfoIcon, MailIcon, AddIcon, PlaceIcon,
+  StarIcon, StarBorderIcon, TrophyIcon, CheckCircleIcon, CloseIcon, MailIcon, AddIcon, PlaceIcon, VisibilityIcon, UndoIcon,
 } from '../components/common/Icons';
+import { PageHeader, Tabs, StatRow, StatusChip, RowActions } from '../components/common/PageParts';
 import { FILM_CATEGORIES, JURY_TYPES, JURY_SLOTS, getDiscovery, saveDiscovery, initialsOfName } from '../data/demoDiscovery';
 
 const SECTIONS = ['films', 'jury'];
@@ -33,47 +34,41 @@ export default function DiscoveryPage() {
     return () => clearTimeout(t);
   }, [notice]);
 
+  const [search, setSearch] = useState('');
   const confirmed = data.jury.filter((j) => j.status === 'Confirmed').length;
   const open = Math.max(JURY_SLOTS - confirmed, 0);
+  const switchTo = (id) => { setSearchParams(id === 'films' ? {} : { section: id }, { replace: true }); setNotice(null); setSearch(''); };
 
   return (
     <div className="fc-disc-page">
-      <div className="fc-page-header">
-        <div>
-          <h1 className="fc-page-title">Discovery</h1>
-          <p className="fc-page-subtitle">Curated films for special screenings and jury professionals for your festival.</p>
-        </div>
-      </div>
+      <PageHeader title="Discovery" meta={`${data.films.length} curated films · ${data.jury.length} jury professionals`} />
 
-      <div className="fc-disc-sections" role="tablist" aria-label="Discover">
-        {[
-          { id: 'films', title: 'Films', text: 'Acclaimed titles from other festivals for non-competition special screenings.', meta: `${data.films.length} curated titles · ${data.films.filter((f) => f.saved).length} on your shortlist` },
-          { id: 'jury', title: 'Jury', text: 'Industry professionals available to jury your festival.', meta: `${data.jury.length} professionals · ${open} of ${JURY_SLOTS} slots open` },
-        ].map((s) => (
-          <button key={s.id} type="button" role="tab" aria-selected={section === s.id} className={`fc-disc-section ${section === s.id ? 'is-active' : ''}`} onClick={() => { setSearchParams(s.id === 'films' ? {} : { section: s.id }, { replace: true }); setNotice(null); }}>
-            <span className="fc-disc-section-kicker">Discover</span>
-            <span className="fc-disc-section-title">{s.title}</span>
-            <span className="fc-disc-section-text">{s.text}</span>
-            <span className="fc-disc-section-meta">{s.meta}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Discover"
+        value={section}
+        onChange={switchTo}
+        items={[{ id: 'films', label: 'Films', count: data.films.length }, { id: 'jury', label: 'Jury', count: data.jury.length }]}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: section === 'films' ? 'Search title, director, language, award' : 'Name, role, city, expertise',
+        }}
+      />
 
       {notice && <div className="fc-sched-notice" role="status"><CheckCircleIcon size={16} /><span>{notice}</span></div>}
 
       {section === 'films'
-        ? <FilmsSection films={data.films} onChange={(films) => setData({ films })} notify={setNotice} />
-        : <JurySection jury={data.jury} onChange={(jury) => setData({ jury })} notify={setNotice} confirmed={confirmed} open={open} />}
+        ? <FilmsSection films={data.films} search={search} onChange={(films) => setData({ films })} notify={setNotice} />
+        : <JurySection jury={data.jury} search={search} onChange={(jury) => setData({ jury })} notify={setNotice} confirmed={confirmed} open={open} />}
     </div>
   );
 }
 
 /* ── Films ─────────────────────────────────────────────── */
 
-function FilmsSection({ films, onChange, notify }) {
+function FilmsSection({ films, search, onChange, notify }) {
   const [view, setView] = useState('all');
   const [category, setCategory] = useState('all');
-  const [search, setSearch] = useState('');
   const saved = films.filter((f) => f.saved);
   const requested = films.filter((f) => f.request);
 
@@ -88,30 +83,28 @@ function FilmsSection({ films, onChange, notify }) {
   }, [films, view, category, search]);
 
   const patch = (id, p) => onChange(films.map((f) => (f.id === id ? { ...f, ...p } : f)));
+  const toggleView = (id) => setView((v) => (v === id ? 'all' : id));
 
   return (
     <>
-      <div className="fc-board-filters">
-        <div className="fc-board-tabs" role="group" aria-label="Films">
-          {[['all', 'All films', films.length], ['shortlist', 'My shortlist', saved.length], ['requested', 'Requested', requested.length]].map(([id, label, n]) => (
-            <button key={id} type="button" className={`fc-board-tab ${view === id ? 'is-active' : ''}`} onClick={() => setView(id)} aria-pressed={view === id}>{label} <span>{n}</span></button>
-          ))}
-        </div>
-        <label className="fc-board-search">
-          <SearchIcon size={16} />
-          <input type="search" placeholder="Search title, director, language, award" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search films" />
+      <StatRow
+        items={[
+          { label: 'Curated films', value: films.length, note: 'Screened at other festivals; open to special screenings' },
+          { label: 'On your shortlist', value: saved.length, active: view === 'shortlist', note: view === 'shortlist' ? 'Showing only these' : 'Show only these', onClick: () => toggleView('shortlist') },
+          { label: 'Screening requested', value: requested.length, active: view === 'requested', note: view === 'requested' ? 'Showing only these' : 'Show only these', onClick: () => toggleView('requested') },
+        ]}
+      />
+
+      <div className="fc-disc-filter">
+        <span>{visible.length} {visible.length === 1 ? 'film' : 'films'}</span>
+        <label>
+          Category
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="all">All categories</option>
+            {FILM_CATEGORIES.map((c) => <option key={c} value={c}>{c} ({films.filter((f) => f.category === c).length})</option>)}
+          </select>
         </label>
       </div>
-
-      <div className="fc-comms-chips fc-disc-cats" role="radiogroup" aria-label="Category">
-        {['all', ...FILM_CATEGORIES].map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={category === c} className={`fc-comms-chip ${category === c ? 'is-active' : ''}`} onClick={() => setCategory(c)}>
-            {c === 'all' ? 'All' : c} <span>{c === 'all' ? films.length : films.filter((f) => f.category === c).length}</span>
-          </button>
-        ))}
-      </div>
-
-      <p className="fc-disc-note"><InfoIcon size={15} /> Curated by the Freecomers team: films that screened at other festivals and are open to non-competition programming. Save them to your shortlist, then request a screening.</p>
 
       {visible.length === 0 ? (
         <p className="fc-comms-empty">{view === 'shortlist' ? 'Your shortlist is empty. Save films with the star.' : view === 'requested' ? 'No screening requests yet.' : 'No films match.'}</p>
@@ -119,29 +112,35 @@ function FilmsSection({ films, onChange, notify }) {
         <ul className="fc-disc-films">
           {visible.map((f) => (
             <li key={f.id} className="fc-disc-film">
-              <span className={`fc-disc-poster cat-${f.category.split(' ')[0].toLowerCase()}`} aria-hidden="true">
+              <span className="fc-disc-poster" aria-hidden="true">
                 <span>{initialsOfName(f.title.replace(/^The\s+/i, ''))}</span>
-                <small>{f.runtime}′</small>
               </span>
               <div className="fc-disc-film-main">
-                <strong className="fc-disc-film-title">{f.title}</strong>
-                <span className="fc-disc-film-by">Dir. <b>{f.director}</b>{f.school ? ` · ${f.school}` : ''}</span>
-                <span className="fc-disc-film-meta">{[f.category, f.language, `${f.runtime} min`, f.year, f.country].join(' · ')}</span>
-                <ul className="fc-disc-awards">
-                  {f.awards.map((a) => <li key={a}><TrophyIcon size={13} /> {a}</li>)}
-                </ul>
-                <p className="fc-disc-logline">{f.logline}</p>
+                <strong className="fc-disc-film-title" title={f.logline}>{f.title}</strong>
+                <span className="fc-disc-film-meta">{[`Dir. ${f.director}`, f.category, `${f.runtime} min`, f.year, f.country].join(' · ')}</span>
+                {f.awards.length > 0 && (
+                  <span className="fc-disc-award" title={f.awards.join('\n')}>
+                    <TrophyIcon size={13} /> {f.awards[0]}{f.awards.length > 1 ? <span className="fc-disc-more"> +{f.awards.length - 1} more</span> : null}
+                  </span>
+                )}
                 {f.request && (
-                  <span className="fc-disc-request"><MailIcon size={13} /> Screening requested · waiting for the rights holder · <button type="button" className="fc-sched-link" onClick={() => { patch(f.id, { request: null }); notify(`Request for “${f.title}” cancelled.`); }}>Cancel request</button></span>
+                  <span className="fc-disc-request"><MailIcon size={13} /> Screening requested, waiting for the rights holder · <button type="button" className="fc-sched-link" onClick={() => { patch(f.id, { request: null }); notify(`Request for “${f.title}” cancelled.`); }}>Cancel request</button></span>
                 )}
               </div>
               <div className="fc-disc-film-actions">
-                <button type="button" className={`fc-disc-save ${f.saved ? 'is-saved' : ''}`} aria-pressed={f.saved} onClick={() => { patch(f.id, { saved: !f.saved }); notify(f.saved ? `Removed “${f.title}” from your shortlist.` : `Saved “${f.title}” to your shortlist.`); }}>
-                  {f.saved ? <StarIcon size={15} /> : <StarBorderIcon size={15} />} {f.saved ? 'Saved' : 'Save'}
-                </button>
                 {!f.request && (
-                  <button type="button" className="fc-sched-quiet-btn" onClick={() => { patch(f.id, { request: true, saved: true }); notify(`Screening request for “${f.title}” sent to the rights holder.`); }}>Request screening</button>
+                  <button type="button" className="fc-disc-text-btn" onClick={() => { patch(f.id, { request: true, saved: true }); notify(`Screening request for “${f.title}” sent to the rights holder.`); }}>Request screening</button>
                 )}
+                <button
+                  type="button"
+                  className={`fc-disc-star ${f.saved ? 'is-saved' : ''}`}
+                  aria-pressed={f.saved}
+                  aria-label={f.saved ? `Remove ${f.title} from your shortlist` : `Save ${f.title} to your shortlist`}
+                  title={f.saved ? 'Saved to your shortlist' : 'Save to your shortlist'}
+                  onClick={() => { patch(f.id, { saved: !f.saved }); notify(f.saved ? `Removed “${f.title}” from your shortlist.` : `Saved “${f.title}” to your shortlist.`); }}
+                >
+                  {f.saved ? <StarIcon size={18} /> : <StarBorderIcon size={18} />}
+                </button>
               </div>
             </li>
           ))}
@@ -153,14 +152,12 @@ function FilmsSection({ films, onChange, notify }) {
 
 /* ── Jury ──────────────────────────────────────────────── */
 
-function JurySection({ jury, onChange, notify, confirmed, open }) {
+function JurySection({ jury, search, onChange, notify, confirmed, open }) {
   const [type, setType] = useState('all');
   const [availableOnly, setAvailableOnly] = useState(false);
-  const [search, setSearch] = useState('');
   const [viewId, setViewId] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const invited = jury.filter((j) => j.status === 'Invited').length;
-  const filledPct = Math.min(Math.round((confirmed / JURY_SLOTS) * 100), 100);
 
   useEffect(() => {
     if (!viewId && !inviteOpen) return undefined;
@@ -193,82 +190,59 @@ function JurySection({ jury, onChange, notify, confirmed, open }) {
 
   return (
     <>
-      <div className="fc-board-summary fc-disc-jury-summary">
-        <div className="fc-board-progress" aria-label={`${confirmed} of ${JURY_SLOTS} jury slots filled`}>
-          <div className="fc-board-progress-bar"><span style={{ width: `${filledPct}%` }} /></div>
-          <span className="fc-board-progress-text"><strong>{confirmed} of {JURY_SLOTS}</strong> jury slots filled</span>
-        </div>
-        <div className="fc-board-stats">
-          <span><strong>{confirmed}</strong> confirmed</span>
-          <span className={invited ? 'is-warning' : ''}><strong>{invited}</strong> awaiting a reply</span>
-          <span className={open ? 'is-danger' : ''}><strong>{open}</strong> slot{open === 1 ? '' : 's'} open</span>
-        </div>
-      </div>
+      <StatRow
+        items={[
+          { label: 'Jury slots filled', value: `${confirmed} of ${JURY_SLOTS}`, note: `${open} ${open === 1 ? 'slot' : 'slots'} open` },
+          { label: 'Awaiting a reply', value: invited, tone: invited ? 'warning' : undefined, note: 'Invited, not answered yet' },
+          { label: 'Available now', value: jury.filter((j) => j.available && j.status === 'Available').length, note: 'Can be invited' },
+        ]}
+      />
 
-      <div className="fc-board-filters">
-        <div className="fc-board-tabs" role="group" aria-label="Type">
-          {['all', ...JURY_TYPES].map((t) => (
-            <button key={t} type="button" className={`fc-board-tab ${type === t ? 'is-active' : ''}`} onClick={() => setType(t)} aria-pressed={type === t}>
-              {t === 'all' ? 'All' : t} <span>{t === 'all' ? jury.length : jury.filter((j) => j.type === t).length}</span>
-            </button>
-          ))}
-        </div>
-        <div className="fc-disc-jury-tools">
-          <label className="fc-comms-toggle fc-disc-avail">
-            <span>Available only</span>
-            <input type="checkbox" role="switch" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} />
-          </label>
-          <label className="fc-board-search">
-            <SearchIcon size={16} />
-            <input type="search" placeholder="Name, role, city, expertise" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search jury" />
-          </label>
-        </div>
+      <div className="fc-disc-filter">
+        <span>{visible.length} {visible.length === 1 ? 'person' : 'people'}</span>
+        <label>
+          Type
+          <select value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="all">All types</option>
+            {JURY_TYPES.map((t) => <option key={t} value={t}>{t} ({jury.filter((j) => j.type === t).length})</option>)}
+          </select>
+        </label>
+        <label className="fc-comms-toggle fc-disc-avail">
+          <span>Available only</span>
+          <input type="checkbox" role="switch" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} />
+        </label>
       </div>
 
       {visible.length === 0 ? <p className="fc-comms-empty">Nobody matches.</p> : (
         <ul className="fc-disc-jury">
-          {visible.map((j) => (
-            <li key={j.id} className={`fc-disc-person status-${j.status.toLowerCase()} ${j.available ? '' : 'is-unavailable'}`}>
-              <div className="fc-disc-person-head">
-                <span className="fc-disc-avatar">{initialsOfName(j.name)}</span>
-                <span className="fc-disc-person-name">
-                  <strong>{j.name}{j.verified !== false && !j.notOnPlatform && <CheckCircleIcon size={13} />}</strong>
-                  <small>{j.role} · {j.city}</small>
+          {visible.map((j) => {
+            const primary = j.status === 'Available'
+              ? (j.available ? { label: 'Invite', icon: <MailIcon size={14} />, onClick: () => setStatus(j, 'Invited') } : null)
+              : j.status === 'Invited' ? { label: 'Mark accepted', icon: <CheckCircleIcon size={14} />, onClick: () => setStatus(j, 'Confirmed') } : null;
+            const more = [{ label: 'View profile', icon: <VisibilityIcon size={15} />, onClick: () => setViewId(j.id) }];
+            if (j.status === 'Invited') more.push({ label: 'Withdraw invitation', icon: <UndoIcon size={15} />, onClick: () => setStatus(j, 'Available') });
+            if (j.status === 'Confirmed') more.push({ label: 'Remove from jury', icon: <CloseIcon size={15} />, danger: true, onClick: () => setStatus(j, 'Removed') });
+            const chip = j.status === 'Confirmed' ? <StatusChip tone="success">Confirmed</StatusChip>
+              : j.status === 'Invited' ? <StatusChip tone="warning">Invited</StatusChip>
+                : j.available ? <StatusChip tone="info">Available</StatusChip> : <StatusChip title={j.unavailableReason}>Unavailable</StatusChip>;
+            return (
+              <li key={j.id} className={`fc-disc-person fc-ui-row ${j.available ? '' : 'is-unavailable'}`}>
+                <div className="fc-disc-person-head">
+                  <span className="fc-disc-avatar">{initialsOfName(j.name)}</span>
+                  <span className="fc-disc-person-name">
+                    <strong>{j.name}{j.verified !== false && !j.notOnPlatform && <CheckCircleIcon size={13} />}</strong>
+                    <small>{[j.type, j.role, j.city].filter(Boolean).join(' · ')}</small>
+                  </span>
+                </div>
+                <span className="fc-disc-person-line">{j.expertise.length ? j.expertise.join(' · ') : (j.notOnPlatform ? 'Not on Freecomers yet' : '')}</span>
+                <span className="fc-disc-person-foot">
+                  {chip}
+                  {j.rating ? <span className="fc-disc-rating"><StarIcon size={13} /> {j.rating} <small>({j.reviews})</small></span> : null}
+                  <span className="fc-disc-person-actions"><RowActions primary={primary} more={more} /></span>
                 </span>
-                <span className={`fc-disc-type type-${j.type.toLowerCase()}`}><i />{j.type}</span>
-              </div>
-              <span className="fc-disc-person-line">{j.expertise.join(' · ')}</span>
-              {j.pastJuries?.length > 0 && (
-                <span className="fc-disc-person-line is-muted">Past jury: {j.pastJuries.slice(0, 2).join(' · ')}{j.pastJuries.length > 2 ? ` +${j.pastJuries.length - 2}` : ''}</span>
-              )}
-              <span className="fc-disc-person-foot">
-                {j.rating ? <span className="fc-disc-rating"><StarIcon size={13} /> {j.rating} <small>({j.reviews})</small></span> : <span className="fc-disc-rating is-new">Not on Freecomers yet</span>}
-                <span className={`fc-disc-avail-label ${j.available ? 'is-yes' : 'is-no'}`}>{j.available ? 'Available' : 'Unavailable'}</span>
-              </span>
-              {!j.available && j.unavailableReason && <span className="fc-disc-unavail">{j.unavailableReason}</span>}
-              <span className="fc-disc-person-actions">
-                {j.status === 'Confirmed' && (
-                  <>
-                    <span className="fc-disc-state is-confirmed"><CheckCircleIcon size={14} /> Confirmed</span>
-                    <button type="button" className="fc-sched-link" onClick={() => setStatus(j, 'Removed')}>Remove</button>
-                  </>
-                )}
-                {j.status === 'Invited' && (
-                  <>
-                    <span className="fc-disc-state is-invited">Invited · awaiting reply</span>
-                    <button type="button" className="fc-sched-link" onClick={() => setStatus(j, 'Confirmed')}>Mark accepted</button>
-                    <button type="button" className="fc-sched-link" onClick={() => setStatus(j, 'Available')}>Withdraw</button>
-                  </>
-                )}
-                {j.status === 'Available' && (
-                  <button type="button" className="fc-btn-primary fc-disc-invite" disabled={!j.available} onClick={() => setStatus(j, 'Invited')}>
-                    Invite
-                  </button>
-                )}
-                <button type="button" className="fc-sched-link fc-disc-view" onClick={() => setViewId(j.id)}>View</button>
-              </span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
 

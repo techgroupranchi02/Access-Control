@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { EditIcon, DeleteIcon, MailIcon } from '../common/Icons';
+import { StatRow, StatusChip, RowActions } from '../common/PageParts';
 import { AUDIENCES, whenLabel, nowAt, atKey, newId } from '../../data/demoComms';
 
 const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
@@ -58,10 +59,14 @@ export default function AnnouncementsTab({ announcements, onChange, notify }) {
         </div>
       </section>
 
-      <div className="fc-board-stats fc-comms-stats">
-        <span><strong>{sent.length}</strong> sent</span>
-        <span><strong>{fmt(reached)}</strong> people reached</span>
-        <span><strong>{avgOpen}%</strong> average open rate</span>
+      <div className="fc-comms-stats">
+        <StatRow
+          items={[
+            { label: 'Sent', value: sent.length, note: `${announcements.length - sent.length} draft` },
+            { label: 'People reached', value: fmt(reached) },
+            { label: 'Average open rate', value: `${avgOpen}%` },
+          ]}
+        />
       </div>
 
       <h2 className="fc-comms-h fc-comms-list-h">Announcements <span>{announcements.length}</span></h2>
@@ -70,10 +75,10 @@ export default function AnnouncementsTab({ announcements, onChange, notify }) {
           {ordered.map((a) => {
             const aud = audienceOf(a.audience);
             return (
-              <li key={a.id} className="fc-comms-row">
+              <li key={a.id} className="fc-comms-row fc-ui-row">
                 <div className="fc-comms-row-main">
                   <span className="fc-comms-row-top">
-                    <span className={`fc-comms-status status-${a.status === 'sent' ? 'published' : 'draft'}`}><i />{a.status === 'sent' ? 'Sent' : 'Draft'}</span>
+                    <StatusChip tone={a.status === 'sent' ? 'success' : 'neutral'}>{a.status === 'sent' ? 'Sent' : 'Draft'}</StatusChip>
                     <span className="fc-comms-row-when">{whenLabel(a.at)}</span>
                     <span className="fc-comms-row-when">To {aud.label.toLowerCase()}</span>
                   </span>
@@ -89,10 +94,10 @@ export default function AnnouncementsTab({ announcements, onChange, notify }) {
                   {confirmId === a.id ? (
                     <span className="fc-sched-form-confirm">Delete? <button type="button" className="fc-sched-danger-btn" onClick={() => { onChange(announcements.filter((x) => x.id !== a.id)); setConfirmId(null); }}>Delete</button> <button type="button" className="fc-sched-link" onClick={() => setConfirmId(null)}>Keep</button></span>
                   ) : a.status === 'draft' ? (
-                    <>
-                      <button type="button" className="fc-board-move" onClick={() => edit(a)}><EditIcon size={14} /> Edit</button>
-                      <button type="button" className="fc-board-move is-danger" onClick={() => setConfirmId(a.id)}><DeleteIcon size={14} /> Delete</button>
-                    </>
+                    <RowActions
+                      primary={{ label: 'Edit', icon: <EditIcon size={14} />, onClick: () => edit(a) }}
+                      more={[{ label: 'Delete draft', icon: <DeleteIcon size={15} />, danger: true, onClick: () => setConfirmId(a.id) }]}
+                    />
                   ) : null}
                 </div>
               </li>

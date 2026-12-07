@@ -21,8 +21,7 @@ Dates are written as YYYY-MM-DD.
 
 ## In progress
 
-- **2026-12-05 Payouts is a core module** — `on dev`, not committed. Asked by the user: Payouts is on for every festival and can't be switched off in the SaaS console (shows "Always on", like Discount & Waiver).
-  - `sync_specs_to_database.js`: `payouts` type `addon` → `core`. New [migration 040](../backend/migrations/040_enable_payouts_core_module.js) (after the sync in `run_all_migrations.js`) adds Payouts to every festival that already has modules; on dev it switched Payouts on for 9 festivals (13,825 in total). `toggleFestivalModule` already refuses switching off core modules; the admin panel locks the switch from the module type.
+_Nothing in progress._
 
 ## Up next
 
@@ -40,6 +39,7 @@ Dates are written as YYYY-MM-DD.
 
 ## Needs action
 
+- **Production: new page look for the test festival** (owner: whoever deploys). Set `NEW_LOOK_EVENT_IDS=14692` in the production backend `.env` and reload, if the test festival should show the new look there too. Leave it unset for real festivals until the look is approved.
 | Since | Item | Owner | Notes |
 | --- | --- | --- | --- |
 | 2026-12-02 | UI review round 2 backlog (owner to choose): **B** wrong content shown to every festival (KASHISH/NGMA/18+ text on ballot, QR screen, attendee pages, form preview, FAQ reset; Payouts \"100% Completed\", fake transfer ref, \"Short Film\"; invented film data; \"DRM Protected\" badge; sidebar fallback name; fixed Round 1/2 wording); **C** theme (112 browser pop-ups → themed dialogs, dark-mode colours, missing dropdown arrows, symbol icons); **D** duplicate buttons/text, jargon, raw permission keys; **E** dead code and ungated `/guests`, `/chat`, `/sponsors`. Full list in the session plan. | User | All batches A–E done (2026-12-02 / 03). |
@@ -74,6 +74,40 @@ Dates are written as YYYY-MM-DD.
 | — | Deploy the pending Laravel and Next.js fixes to production | DevOps | Production deploy only; they are not in this repo. |
 
 ## Done
+
+- **2026-12-07: Settings › Audience title is "Audience & Delegate Settings"** (was "Audience & Delegate Operations"; `AudienceSettingsPage.jsx`) (`committed`; frontend built on dev). Verified: lint exit 0; the new title is in the built bundle.
+
+- **2026-12-07: New page look on real-data pages, test festival only** (`committed`; backend reloaded and frontend built on dev). Voting, Attendance, Registration (On Spot, Assign QR, Lost Badge), Payouts and Team get the shared look only for festivals in the new `NEW_LOOK_EVENT_IDS` (dev: 14692); every other festival is unchanged.
+  - Switch: `env.newLookEventIds` → `GET /festivals/:id/config` `demo.newLook`; `hooks/useNewLook.js`; `Layout.jsx` adds `.fc-look-v2` to `<main>`.
+  - With it on: `PageHeader` on Voting (both layouts; the vote-source note as an `AlertBar`, plain `Tabs` with counts), Attendance (exports in the header), Registration (`RegistrationHeader`: no breadcrumb or tagline, plain `Tabs`), Payouts (bank button in the header, `StatRow` instead of the 4 boxed cards); Team filter counts as plain text. `.fc-look-v2` styles (index.css, end): calmer cards, Voting board tabs as underline tabs, its banners and hints in the AlertBar style, open tables, neutral category / group / transfer-id chips, quiet Tax invoice and CSV buttons, Payouts tabs left-aligned plain.
+  - Verified: lint exit 0; config controller called on dev data: 14692 `newLook: true`, KASHISH (40) `false`; harness with captured read-only responses (test festival and KASHISH): all five pages light/dark, no sideways scroll at 390 px, no page errors; without the switch the pages render exactly as before.
+
+- **2026-12-07: Demo modules clean-up, step 3 of 3: Submissions, Communications, Analytics + final pass** (`committed`; frontend built on dev). All 9 demo-data pages now use the shared pieces (`PageParts.jsx`, design.md § 7.10).
+  - Submissions (`SubmissionPage.jsx`, every festival, not only demo): title "Submissions" with "N films"; tabs plain (no red count pills; outranks the older `!important` tab rules); category as plain text (the inline pill/pencil editor removed; change it in the film drawer, which already had it); stage pills neutral chips with a coloured dot; clicking a row opens the film (jury: the review page); one visible button, Advance, and a More menu (View details, Reject film) on desktop and phone cards; "Juror Breakdown" a small text link.
+  - Communications: shared header (channel / post / announcement counts) and tabs; post / announcement / template statuses as chips instead of coloured capitals; figures rows instead of the stats line; row actions: one next step (Publish now / Edit) + More (Edit, Delete); unread counts neutral.
+  - Analytics: shared header and tabs; figures in the shared style (smaller numbers, plain labels, top/bottom rules); bars 4 px.
+  - Verified: lint exit 0; harness screenshots of all 9 pages light/dark, no sideways scroll at 390 px on any; Submissions: a row click opens the drawer, More lists View details / Reject film and does not open the drawer, Reject and Advance open their windows; tab colours checked in light and dark; no page errors.
+
+- **2026-12-07: Demo modules clean-up, step 2 of 3: Dashboard, Sponsors, Schedule, Discovery** (`committed`; frontend built on dev). Same shared pieces as step 1 (`PageParts.jsx`).
+  - Dashboard (`DemoDashboard.jsx`): header with day and date, 4 figures, Needs attention shows the top 3 (Show all 8), next 5 shows instead of the whole day, next 4 arrivals, 3 tasks / 3 deliverables (one received bar instead of a bar per sponsor) / 3 communications, the pipeline as a plain list; each section links to its page. Page about 1,590 px instead of 2,780. `festivalName` prop dropped.
+  - Sponsors: header + 4 figures (Received, Still to come, Deliverables done, Overdue); tier as plain text; sponsor Edit / Delete in a More menu (Delete keeps the inline confirm); deliverable rows: due · category · show, status chip, one action + More (Edit, Delete with a themed confirm); neutral received bar.
+  - Schedule: title "Schedule", Add show primary, Optimize by AI a plain quiet button (no gradient); day figures (shows, guests arriving, conflicts); conflicts in `AlertBar`; show cards neutral with only the type's colour on the left edge (conflict: red edge and time).
+  - Discovery: the two big cards → shared tabs (Films 8 · Jury 9) with search; the info sentence removed; figures (Films: shortlist / requested work as filters; Jury: slots filled, awaiting reply, available); category / type as a dropdown; film rows: neutral tile, one meta line, first award + "+N more", "Request screening" text button and a star icon; jury cards: type in the meta line, status chip, one action (Invite / Mark accepted) + More (View profile, Withdraw, Remove).
+  - Verified: lint exit 0; harness light/dark/phone screenshots, no sideways scroll at 390 px; Show all 3 → 8; a deliverable's Start/Mark done changes its chip; Delete deliverable → themed confirm → row removed; Delete sponsor → inline confirm; star + shortlist filter; no page errors.
+
+- **2026-12-07: Demo modules clean-up, step 1 of 3: shared page pieces + Tasks and Guests** (`committed`; frontend built on dev). Owner found the demo pages messy; plan: one shared look, rolled out in 3 steps (this pilot, then Dashboard / Sponsors / Schedule / Discovery, then Submissions / Communications / Analytics).
+  - New `components/common/PageParts.jsx` (`PageHeader`, `Tabs`, `StatRow`, `StatusChip`, `RowActions` with a keyboard More menu, `AlertBar`), `.fc-ui-*` styles in `index.css`, `MoreHorizIcon`; `docs/design.md` § 7.10. Initials circles neutral grey everywhere.
+  - Tasks: header + 4 figures (Done %, Overdue, Due in 2 hours, Unassigned as a filter), shared tabs with search; cards are 2 lines (priority dot + title; due · department · actions · initials), description and show link open from the title; one action per card (Start / Mark done / Reopen) + More; Done column folded by default; column heads one neutral line.
+  - Guests: header + 4 figures (Need a pickup as a filter), conflict in `AlertBar`, shared tabs; 5 columns (Guest with role · film, Arrival, Hotel, Status chip with pickup line, actions); no pink row, no coloured capitals; next step + More (Open details, Edit guest); rows open with Enter/Space.
+  - Verified: lint exit 0; harness light/dark/phone screenshots, no sideways scroll at 390 px; Start moves a card (9/5/4 → 8/6/4), More opens with Enter, focuses its first item, closes with Esc; Done fold; Unassigned filter; Guests More › Edit opens the form; no page errors.
+
+- **2026-12-07: Tasks page tidied; generic default registration form** (`committed`; backend reloaded and frontend built on dev).
+  - Tasks: heading "Tasks" (was "Operational Tasks"); removed the Tasks Board / Schedule pill bar from Tasks and Schedule (the sidebar has both) and its `.fc-sched-subnav` CSS.
+  - Registration form: a festival without a saved form (Settings › Audience) got the KASHISH template (KASHISH title, Trans* option, "Community Affiliation", "Did you attend KASHISH 2025 in Mumbai?", 18+ wording, NGMA venue). New festival-neutral `standard_delegate` template in `registration-form-templates.js` is now the default: contact details, optional DOB and gender, pass type, day-pass days built from the festival's own dates, the festival's categories, updates/directory consent and a plain "information is true" confirmation; venue and dates from `film_festivals` (`venueText()` also reads the JSON-array venue). One `buildActiveSchema()` replaces the two copied fallbacks in `audience.controller.js` (staff and public form endpoints); a saved form is filled from the template it was built on, so KASHISH keeps its own FAQs and policy. `pass-templates.controller.js` uses the standard fields when there is no saved form. `kashish_lgbtq` stays as a selectable template.
+  - Verified: `node --check`; lint exit 0; form endpoint called against dev data: test festival 14692 gets "Delegate Registration" with days Fri 25 Dec to Mon 28 Dec and its PVR ICON venue; KASHISH festivals 40 and 14693 return their saved KASHISH forms unchanged (8 FAQs). Production KASHISH also needs its saved form for its wording to stay; if it has none it gets the standard form.
+
+- **2026-12-05 Payouts is a core module** — `deployed` (main `13ca28c`, 5 Dec). On production Payouts is core and on for all 13,816 festivals with modules (they already had it, so 040 added none). Asked by the user: Payouts is on for every festival and can't be switched off in the SaaS console (shows "Always on", like Discount & Waiver).
+  - `sync_specs_to_database.js`: `payouts` type `addon` → `core`. New [migration 040](../backend/migrations/040_enable_payouts_core_module.js) (after the sync in `run_all_migrations.js`) adds Payouts to every festival that already has modules; on dev it switched Payouts on for 9 festivals (13,825 in total). `toggleFestivalModule` already refuses switching off core modules; the admin panel locks the switch from the module type.
 
 - **2026-12-05 FestiPlus email switched on in production** (owner's decision) — production `.env` only, no code change.
   - Production FestiPlus had no `MAIL_*` keys, so desk confirmations, updated confirmations, team invitations and "You've been added" emails were skipped ("Email isn't set up on the server"). Copied `MAIL_HOST/PORT/USERNAME/PASSWORD/ENCRYPTION/FROM_ADDRESS/FROM_NAME` from the Laravel production `.env` (Amazon SES, ap-south-1, port 587, from "Freecomers" <info@freecomers.com>); backup `backend/.env.before-mail-202612050820`; `pm2 reload access-control-backend`.

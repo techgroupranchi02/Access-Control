@@ -17,7 +17,7 @@
 const { query, getConnection } = require('../../config/database');
 const { getEventId } = require('../utils/eventId');
 const { festivalImageUrl } = require('../utils/media.utils');
-const { PREBUILT_TEMPLATES } = require('../services/registration-form-templates');
+const { PREBUILT_TEMPLATES, DEFAULT_TEMPLATE_KEY, venueText } = require('../services/registration-form-templates');
 const svc = require('../services/passTemplates.service');
 const { userHasPermission } = require('../middleware/permission.middleware');
 
@@ -82,7 +82,7 @@ async function getFestivalContext(eventId) {
 
   const fest = festRows[0] || {};
   const venueInfo = schema?.venue_info || {};
-  const formFields = (schema?.fields || PREBUILT_TEMPLATES.kashish_lgbtq.fields || [])
+  const formFields = (schema?.fields || PREBUILT_TEMPLATES[DEFAULT_TEMPLATE_KEY].fields || [])
     .filter((f) => f && f.key && f.enabled !== false && !STANDARD_FORM_KEYS.has(f.key) && !['legal_checkbox', 'section', 'heading'].includes(f.type))
     .map((f) => ({ key: f.key, label: f.label || f.key }));
 
@@ -90,14 +90,14 @@ async function getFestivalContext(eventId) {
     festival: {
       name: eventRows[0]?.name || '',
       logo_url: festivalImageUrl(fest.film_festival_logo_image_name || fest.film_festival_logo),
-      venue: venueInfo.venue || fest.film_festival_venue || '',
+      venue: venueInfo.venue || venueText(fest.film_festival_venue),
       dates: venueInfo.dates || formatDateRange(fest.film_festival_start_date, fest.film_festival_end_date),
       timing: venueInfo.timing || ''
     },
     categories: categories.map((c) => ({ code: c.code, name: c.name, color: c.badge_color, ribbon: c.badge_ribbon_text || '' })),
     custom_fields: formFields,
     // Multi-choice registration fields (with their options) for checklist elements, e.g. pass_days
-    choice_fields: (schema?.fields || PREBUILT_TEMPLATES.kashish_lgbtq.fields || [])
+    choice_fields: (schema?.fields || PREBUILT_TEMPLATES[DEFAULT_TEMPLATE_KEY].fields || [])
       .filter((f) => f && f.key && f.enabled !== false && ['multi_checkbox', 'checkbox_group', 'select', 'radio'].includes(f.type) && Array.isArray(f.options) && f.options.length)
       .map((f) => ({ key: f.key, label: f.label || f.key, options: f.options.map((o) => (typeof o === 'object' ? (o.label ?? o.value) : o)).filter(Boolean).map(String).slice(0, 20) }))
   };

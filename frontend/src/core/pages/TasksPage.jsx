@@ -11,7 +11,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CloseIcon, SearchIcon, AddIcon, UndoIcon, CheckCircleIcon, ArrowForwardIcon, PlaceIcon } from '../components/common/Icons';
+import { CloseIcon, AddIcon, UndoIcon, CheckCircleIcon, ArrowForwardIcon, PlaceIcon } from '../components/common/Icons';
+import { PageHeader, Tabs, StatRow, RowActions } from '../components/common/PageParts';
 import { DEMO_DAYS, DEMO_VENUES, showsForDay, getDemoShows, dateOfDay } from '../data/demoSchedule';
 import {
   TASK_STATUSES, TASK_PRIORITIES, TASK_DEPARTMENTS, DEMO_TEAM,
@@ -19,7 +20,6 @@ import {
 } from '../data/demoTasks';
 
 const NEXT_STATUS = { 'To Do': 'In Progress', 'In Progress': 'Done' };
-const COLUMN_HINT = { 'To Do': 'Not started', 'In Progress': 'Someone is on it', Done: 'Finished' };
 const PRIORITY_ORDER = Object.fromEntries(TASK_PRIORITIES.map((p, i) => [p, i]));
 /** A blank task, due at the next full hour today (so a new task never starts out overdue). */
 function emptyTask() {
@@ -54,6 +54,7 @@ export default function TasksPage() {
   const [dropTarget, setDropTarget] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [newTask, setNewTask] = useState(emptyTask);
+  const [showDone, setShowDone] = useState(false);
   const now = useNow();
 
   const setTasks = (next) => { saveDemoTasks(next); setTasksState(next); };
@@ -111,88 +112,81 @@ export default function TasksPage() {
 
   return (
     <div className="fc-tasks-page">
-      {/* Tasks module sub-pages */}
-      <div className="fc-sched-subnav">
-        <Link to="/tasks" className="fc-sched-subnav-link is-active" aria-current="page">Tasks Board</Link>
-        <Link to="/schedule" className="fc-sched-subnav-link">Schedule</Link>
-      </div>
-
-      {/* Header */}
-      <div className="fc-page-header">
-        <div>
-          <h1 className="fc-page-title">Operational Tasks</h1>
-        </div>
-        <button type="button" className="fc-btn-primary fc-board-create" onClick={() => { setNewTask(emptyTask()); setShowModal(true); }}>
-          <AddIcon size={16} /> Create Task
-        </button>
-      </div>
-
-      {/* Progress and summary: plain text, no pills */}
-      <div className="fc-board-summary">
-        <div className="fc-board-progress" aria-label={`${pct}% of tasks done`}>
-          <div className="fc-board-progress-bar"><span style={{ width: `${pct}%` }} /></div>
-          <span className="fc-board-progress-text"><strong>{pct}%</strong> done · {counts.done} of {tasks.length}</span>
-        </div>
-        <div className="fc-board-stats">
-          <span className={counts.overdue ? 'is-danger' : ''}><strong>{counts.overdue}</strong> overdue</span>
-          <span className={counts.soon ? 'is-warning' : ''}><strong>{counts.soon}</strong> due in 2 hours</span>
-          <button type="button" className={`fc-board-stat-btn ${unassignedOnly ? 'is-selected' : ''}`} onClick={() => setUnassignedOnly((v) => !v)} aria-pressed={unassignedOnly}>
-            <strong>{counts.unassigned}</strong> unassigned{unassignedOnly ? ' · showing only these' : ''}
+      <PageHeader
+        title="Tasks"
+        meta={`${tasks.length} tasks across ${TASK_DEPARTMENTS.length} departments`}
+        actions={(
+          <button type="button" className="fc-btn-primary" onClick={() => { setNewTask(emptyTask()); setShowModal(true); }}>
+            <AddIcon size={16} /> Create Task
           </button>
-        </div>
-      </div>
+        )}
+      />
 
-      {/* Filters: department tabs and a search line */}
-      <div className="fc-board-filters">
-        <div className="fc-board-tabs" role="group" aria-label="Department">
-          <button type="button" className={`fc-board-tab ${department === 'all' ? 'is-active' : ''}`} onClick={() => setDepartment('all')} aria-pressed={department === 'all'}>
-            All <span>{tasks.length}</span>
-          </button>
-          {TASK_DEPARTMENTS.map((d) => (
-            <button key={d} type="button" className={`fc-board-tab ${department === d ? 'is-active' : ''}`} onClick={() => setDepartment(d)} aria-pressed={department === d}>
-              {d} <span>{counts.byDept[d]}</span>
-            </button>
-          ))}
-        </div>
-        <label className="fc-board-search">
-          <SearchIcon size={16} />
-          <input type="search" placeholder="Search tasks, shows or people" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search tasks" />
-        </label>
-      </div>
+      <StatRow
+        items={[
+          { label: 'Done', value: `${pct}%`, note: `${counts.done} of ${tasks.length} tasks` },
+          { label: 'Overdue', value: counts.overdue, tone: counts.overdue ? 'danger' : undefined, note: 'Past their due time' },
+          { label: 'Due in 2 hours', value: counts.soon, tone: counts.soon ? 'warning' : undefined, note: 'Not done yet' },
+          {
+            label: 'Unassigned', value: counts.unassigned, active: unassignedOnly,
+            note: unassignedOnly ? 'Showing only these' : 'Show only these',
+            onClick: () => setUnassignedOnly((v) => !v),
+          },
+        ]}
+      />
 
-      {/* Board */}
+      <Tabs
+        label="Department"
+        value={department}
+        onChange={setDepartment}
+        items={[{ id: 'all', label: 'All', count: tasks.length }, ...TASK_DEPARTMENTS.map((d) => ({ id: d, label: d, count: counts.byDept[d] }))]}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search tasks, shows or people' }}
+      />
+
       <div className="fc-board">
-        {columns.map((col) => (
-          <section
-            key={col.status}
-            className={`fc-board-col status-${col.status.replace(/\s+/g, '-').toLowerCase()} ${dropTarget === col.status ? 'is-drop' : ''}`}
-            aria-label={col.status}
-            onDragOver={(e) => { if (dragId) { e.preventDefault(); setDropTarget(col.status); } }}
-            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropTarget(null); }}
-            onDrop={(e) => { e.preventDefault(); if (dragId) moveTask(dragId, col.status); setDragId(null); setDropTarget(null); }}
-          >
-            <header className="fc-board-col-head">
-              <h2>{col.status}</h2>
-              <span className="fc-board-col-count">{col.tasks.length}</span>
-              <span className="fc-board-col-hint">{COLUMN_HINT[col.status]}</span>
-            </header>
+        {columns.map((col) => {
+          const collapsed = col.status === 'Done' && !showDone && !dragId;
+          return (
+            <section
+              key={col.status}
+              className={`fc-board-col status-${col.status.replace(/\s+/g, '-').toLowerCase()} ${dropTarget === col.status ? 'is-drop' : ''}`}
+              aria-label={col.status}
+              onDragOver={(e) => { if (dragId) { e.preventDefault(); setDropTarget(col.status); } }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropTarget(null); }}
+              onDrop={(e) => { e.preventDefault(); if (dragId) moveTask(dragId, col.status); setDragId(null); setDropTarget(null); }}
+            >
+              <header className="fc-board-col-head">
+                <h2>{col.status}</h2>
+                <span className="fc-board-col-count">{col.tasks.length}</span>
+                {col.status === 'Done' && col.tasks.length > 0 && !collapsed && (
+                  <button type="button" className="fc-board-col-toggle" onClick={() => setShowDone((v) => !v)} aria-expanded={!collapsed}>
+                    Hide
+                  </button>
+                )}
+              </header>
 
-            <div className="fc-board-col-body">
-              {col.tasks.length === 0 && <div className="fc-board-empty">{dragId ? 'Drop here' : 'Nothing here'}</div>}
-              {col.tasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  state={dueState(task, now)}
-                  dragging={dragId === task.id}
-                  onDragStart={(e) => { setDragId(task.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', task.id); }}
-                  onDragEnd={() => { setDragId(null); setDropTarget(null); }}
-                  onMove={(status) => moveTask(task.id, status)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+              <div className="fc-board-col-body">
+                {col.tasks.length === 0 && <div className="fc-board-empty">{dragId ? 'Drop here' : 'Nothing here'}</div>}
+                {collapsed && col.tasks.length > 0 && (
+                  <button type="button" className="fc-board-collapsed" onClick={() => setShowDone(true)}>
+                    {col.tasks.length} finished {col.tasks.length === 1 ? 'task' : 'tasks'} hidden · Show
+                  </button>
+                )}
+                {!collapsed && col.tasks.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    state={dueState(task, now)}
+                    dragging={dragId === task.id}
+                    onDragStart={(e) => { setDragId(task.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', task.id); }}
+                    onDragEnd={() => { setDragId(null); setDropTarget(null); }}
+                    onMove={(status) => moveTask(task.id, status)}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       {/* Create Task */}
@@ -265,54 +259,68 @@ export default function TasksPage() {
 }
 
 function TaskCard({ task, state, dragging, onDragStart, onDragEnd, onMove }) {
+  const [open, setOpen] = useState(false);
   const show = showById(task.showId);
   const people = task.assignees.map(memberById).filter(Boolean);
   const next = NEXT_STATUS[task.status];
   const done = task.status === 'Done';
+  const hasDetails = Boolean((task.note && !done) || show);
+
+  let primary;
+  const more = [];
+  if (task.status === 'To Do') {
+    primary = { label: 'Start', icon: <ArrowForwardIcon size={14} />, onClick: () => onMove(next) };
+    more.push({ label: 'Mark done', icon: <CheckCircleIcon size={15} />, onClick: () => onMove('Done') });
+  } else if (task.status === 'In Progress') {
+    primary = { label: 'Mark done', icon: <CheckCircleIcon size={14} />, onClick: () => onMove(next) };
+    more.push({ label: 'Move back to To Do', icon: <UndoIcon size={15} />, onClick: () => onMove('To Do') });
+  } else {
+    primary = { label: 'Reopen', icon: <UndoIcon size={14} />, onClick: () => onMove('In Progress') };
+  }
+
+  const dueText = done ? 'Done' : `${state === 'overdue' ? 'Overdue · ' : ''}${dueLabel(task)}`;
 
   return (
     <article
-      className={`fc-board-card priority-${task.priority} ${done ? 'is-done' : ''} ${state ? `is-${state}` : ''} ${dragging ? 'is-dragging' : ''}`}
+      className={`fc-board-card fc-ui-row ${done ? 'is-done' : ''} ${dragging ? 'is-dragging' : ''}`}
       draggable
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      <div className="fc-board-card-top">
-        <span className={`fc-board-priority priority-${task.priority}`}><i />{task.priority}</span>
-        <span className="fc-board-dept">{task.department}</span>
-      </div>
+      <h3 className="fc-task-title">
+        <i className={`fc-task-dot priority-${task.priority}`} title={`${task.priority[0].toUpperCase()}${task.priority.slice(1)} priority`} aria-label={`${task.priority} priority`} />
+        {hasDetails ? (
+          <button type="button" className="fc-task-title-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{task.title}</button>
+        ) : <span>{task.title}</span>}
+      </h3>
 
-      <h3 className="fc-board-card-title">{task.title}</h3>
-      {task.note && !done && <p className="fc-board-card-note">{task.note}</p>}
-
-      {show && (
-        <Link to={`/schedule?show=${show.id}`} className="fc-board-card-show" title="Open on the schedule">
-          <PlaceIcon size={13} />
-          <span>{show.title} · {venueName(show.venue)} · {show.start}</span>
-        </Link>
-      )}
-
-      <footer className="fc-board-card-foot">
-        <span className={`fc-board-due ${state ? `is-${state}` : ''}`}>
-          {done ? <><CheckCircleIcon size={13} /> Done</> : <>{state === 'overdue' ? 'Overdue · ' : state === 'soon' ? 'Due soon · ' : 'Due '}{dueLabel(task)}</>}
+      <div className="fc-task-foot">
+        <span className="fc-task-meta">
+          <span className={`fc-task-due ${state && !done ? `is-${state}` : ''}`}>{dueText}</span>
+          <span className="fc-task-sep" aria-hidden="true">·</span>
+          <span>{task.department}</span>
         </span>
-        <span className="fc-board-card-end">
-          {next ? (
-            <button type="button" className="fc-board-move" onClick={() => onMove(next)}>
-              {next === 'Done' ? <><CheckCircleIcon size={14} /> Mark done</> : <><ArrowForwardIcon size={14} /> Start</>}
-            </button>
-          ) : (
-            <button type="button" className="fc-board-move" onClick={() => onMove('In Progress')}>
-              <UndoIcon size={14} /> Reopen
-            </button>
-          )}
+        <span className="fc-task-end">
+          <RowActions primary={primary} more={more} />
           <span className="fc-board-people">
             {people.length === 0
-              ? <span className="fc-board-unassigned">Unassigned</span>
+              ? <span className="fc-task-unassigned">Unassigned</span>
               : people.map((p) => <span key={p.id} className="fc-board-avatar" title={`${p.name} · ${p.role}`}>{initialsOf(p.name)}</span>)}
           </span>
         </span>
-      </footer>
+      </div>
+
+      {open && hasDetails && (
+        <div className="fc-task-details">
+          {task.note && !done && <p>{task.note}</p>}
+          {show && (
+            <Link to={`/schedule?show=${show.id}`} className="fc-board-card-show" title="Open on the schedule">
+              <PlaceIcon size={13} />
+              <span>{show.title} · {venueName(show.venue)} · {show.start}</span>
+            </Link>
+          )}
+        </div>
+      )}
     </article>
   );
 }
