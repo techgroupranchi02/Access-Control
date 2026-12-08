@@ -1,23 +1,12 @@
 /**
  * Payout Controller
  * Full-fidelity payout ledger, KPIs, CSV export, and PDF Tax Invoices
- * using real database queries matching festease_backend.
+ * using real database queries matching festease_backend. Tax invoices: core/services/taxInvoice.service.js.
  */
 
 const { query } = require('../../config/database');
 const { getEventId } = require('../utils/eventId');
-let generateTaxInvoicePdf = null;
-let formatDate = null;
-let getSettlementPeriod = null;
-
-try {
-  const taxModule = require('/var/www/festease_backend/utils/taxInvoiceGenerator');
-  generateTaxInvoicePdf = taxModule.generateTaxInvoicePdf;
-  formatDate = taxModule.formatDate;
-  getSettlementPeriod = taxModule.getSettlementPeriod;
-} catch (err) {
-  console.warn('[PayoutController] Could not load festease taxInvoiceGenerator:', err.message);
-}
+const { generateTaxInvoicePdf, formatDate, getSettlementPeriod } = require('../services/taxInvoice.service');
 
 // In-memory cache for generated PDF invoices (fast downloads)
 const pdfReceiptCache = new Map();
@@ -348,8 +337,8 @@ async function getReceipt(req, res) {
 
     const invoiceId = payment.id || paymentId;
     const invoiceNumber = `FC-FEST-${String(invoiceId).padStart(6, '0')}`;
-    const invoiceDate = formatDate ? formatDate(payment.created_at || new Date()) : new Date().toLocaleDateString('en-GB');
-    const settlementPeriod = getSettlementPeriod ? getSettlementPeriod(payment.settled_at || payment.created_at || new Date()) : 'Current Period';
+    const invoiceDate = formatDate(payment.created_at || new Date());
+    const settlementPeriod = getSettlementPeriod(payment.settled_at || payment.created_at || new Date());
     const paymentStatus = (payment.settlement_status || 'PENDING').toUpperCase();
 
     // The festival's fee after any coupon; ₹0 is a real value (100% coupon), so don't fall back on it.
@@ -373,10 +362,6 @@ async function getReceipt(req, res) {
         ? Number(payment.net_settled_amount).toFixed(2)
         : (grossAmount - commissionAmount - routeFeeAmount).toFixed(2)
     );
-
-    if (!generateTaxInvoicePdf) {
-      return res.status(500).json({ error: 'PDF generator is not available.' });
-    }
 
     const pdfBuffer = await generateTaxInvoicePdf({
       invoiceNumber,
