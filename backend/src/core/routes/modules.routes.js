@@ -92,6 +92,13 @@ commsRouter.post('/messages', requirePermission('comms:publish'), commsControlle
 commsRouter.get('/messages', requirePermission('comms:view'), commsController.listMessages);
 commsRouter.get('/messages/:id', requirePermission('comms:view'), commsController.getMessage);
 
+// Public unsubscribe page (no sign-in; the token is signed). ADR 0012 Amendment 1
+const commsPublicRouter = express.Router();
+commsPublicRouter.use(express.urlencoded({ extended: false, limit: '2kb' })); // one-click body: List-Unsubscribe=One-Click
+commsPublicRouter.get('/unsubscribe/:token', commsController.unsubscribePage);
+commsPublicRouter.post('/unsubscribe/:token', commsController.unsubscribe);
+commsPublicRouter.post('/unsubscribe/:token/undo', commsController.resubscribe);
+
 // ── Sponsors ──────────────────────────────────────────────────────────
 sponsorsRouter.get('/', requirePermission('sponsors:view'), sponsorController.list);
 sponsorsRouter.put('/deliverables/:id/status', requirePermission('sponsors:manage'), sponsorController.updateDeliverableStatus);
@@ -156,6 +163,7 @@ module.exports = {
   guestsRouter,
   chatRouter,
   commsRouter,
+  commsPublicRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,

@@ -8,16 +8,20 @@
  * it is marked failed with a reason, after a grace period.
  *
  * Rate: COMMS_SEND_RATE_PER_SEC. Dev and staging: COMMS_REDIRECT_ALL_TO sends every email to one test inbox.
+ * Unsubscribe (ADR 0012 Amendment 1): a person who unsubscribed after the email was queued is skipped, not sent; each
+ * copy carries its own unsubscribe link plus List-Unsubscribe / List-Unsubscribe-Post headers (one click in mail apps).
  */
 
 const { query } = require('../../config/database');
 const env = require('../../config/environment');
 const { sendMail } = require('./mail.service');
 const { renderEmail, festivalSender } = require('./commsEmail');
+const unsub = require('./commsUnsubscribe.service');
 
 const SWEEP_MS = 30 * 1000;
 const STUCK_MINUTES = 5;
 const INTERRUPTED = 'The server restarted while this email was being sent, so it may not have gone out.';
+const UNSUBSCRIBED = "Unsubscribed from this festival's emails.";
 
 let running = false;
 let started = false;
@@ -51,8 +55,9 @@ async function finishMessage(messageId) {
 }
 
 /** Send one email now (also used for "Send a test to me"). */
-async function deliver({ to, subject, body, name, festivalName, replyTo }) {
-  const mail = renderEmail({ subject, body, name, festivalName });
+async function deliver({ to, subject, body, name, festivalName, replyTo, eventId }) {
+  const unsubscribeUrl = eventId ? unsub.unsubscribeUrl(eventId, to) : null;
+  const mail = renderEmail({ subject, body, name, festivalName, unsubscribeUrl });
   const redirect = env.comms.redirectAllTo;
   return sendMail({
     to: redirect || to,
@@ -61,15 +66,21 @@ async function deliver({ to, subject, body, name, festivalName, replyTo }) {
     html: mail.html,
     replyTo: replyTo || undefined,
     fromName: festivalName,
+    // RFC 8058 one-click unsubscribe: mail apps POST to the link
+    headers: unsubscribeUrl ? { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined,
   });
 }
 
 async function sendOne(row, senders) {
   if (!senders.has(row.event_id)) senders.set(row.event_id, await festivalSender(row.event_id));
   const { festivalName } = senders.get(row.event_id);
+  if (await unsub.isSuppressed(row.event_id, row.email)) {
+    await query(`UPDATE comms_recipients SET status = 'skipped', error = ? WHERE id = ?`, [UNSUBSCRIBED, row.id]);
+    return;
+  }
   let result;
   try {
-    result = await deliver({ to: row.email, subject: row.subject, body: row.body_text, name: row.name, festivalName, replyTo: row.reply_to });
+    result = await deliver({ to: row.email, subject: row.subject, body: row.body_text, name: row.name, festivalName, replyTo: row.reply_to, eventId: row.event_id });
   } catch (err) {
     result = { sent: false, reason: 'Could not prepare the email.' };
     console.error('[Comms] Failed to prepare email', row.id, err.message);

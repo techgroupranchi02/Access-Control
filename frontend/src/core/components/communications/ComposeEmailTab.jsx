@@ -85,7 +85,7 @@ export default function ComposeEmailTab({ onSent }) {
   const toggleGroup = (key) => setPickedGroups((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
 
   const addPerson = (c) => {
-    if (!pickedEmails.has(c.email)) setPeople((cur) => [...cur, { email: c.email, name: c.name, roles: c.roles || [], linked: c.linked !== false }]);
+    if (!pickedEmails.has(c.email)) setPeople((cur) => [...cur, { email: c.email, name: c.name, roles: c.roles || [], linked: c.linked !== false, unsubscribed: Boolean(c.unsubscribed) }]);
     setSearch('');
     setResults([]);
     setResultsOpen(false);
@@ -108,7 +108,7 @@ export default function ComposeEmailTab({ onSent }) {
         for (const x of good) {
           if (seen.has(x.email)) continue;
           seen.add(x.email);
-          add.push({ email: x.email, name: x.name, roles: x.roles || [], linked: x.linked });
+          add.push({ email: x.email, name: x.name, roles: x.roles || [], linked: x.linked, unsubscribed: Boolean(x.unsubscribed) });
         }
         return [...cur, ...add];
       });
@@ -169,9 +169,13 @@ export default function ComposeEmailTab({ onSent }) {
     const payload = { ...draft(), groups: pickedGroups, emails: people.map((p) => p.email) };
     setBusy('send');
     try {
-      const count = (await api.post('/comms/messages', { ...payload, dry_run: true })).data.recipient_count;
+      const dry = (await api.post('/comms/messages', { ...payload, dry_run: true })).data;
+      const count = dry.recipient_count;
+      const off = dry.unsubscribed_count || 0;
       const ok = await confirmAction(
-        `"${payload.subject}" will go to ${fmt(count)} ${count === 1 ? 'person' : 'people'}, each getting their own copy. This can't be undone.`,
+        `"${payload.subject}" will go to ${fmt(count)} ${count === 1 ? 'person' : 'people'}, each getting their own copy.`
+          + (off ? ` ${fmt(off)} ${off === 1 ? 'person has' : 'people have'} unsubscribed from this festival's emails and will be left out.` : '')
+          + " This can't be undone.",
         { title: 'Send this email?', confirmLabel: `Send to ${fmt(count)}` }
       );
       if (!ok) return;
@@ -231,7 +235,7 @@ export default function ComposeEmailTab({ onSent }) {
                   <button type="button" role="option" aria-selected={pickedEmails.has(c.email)} className="fc-mail-result" onClick={() => addPerson(c)} disabled={pickedEmails.has(c.email)}>
                     <span className="fc-mail-result-name">{c.name || c.email}{pickedEmails.has(c.email) && <em> · added</em>}</span>
                     {c.name && <span className="fc-mail-result-email">{c.email}</span>}
-                    <span className="fc-mail-result-roles">{c.roles.join(' · ') || 'Linked to the festival'}</span>
+                    <span className="fc-mail-result-roles">{c.roles.join(' · ') || 'Linked to the festival'}{c.unsubscribed && <em className="fc-mail-unsub-note"> · Unsubscribed, won't be emailed</em>}</span>
                   </button>
                 </li>
               ))}
@@ -258,9 +262,9 @@ export default function ComposeEmailTab({ onSent }) {
         {people.length > 0 && (
           <ul className="fc-mail-people" aria-label="People added">
             {shownPeople.map((p) => (
-              <li key={p.email} className={`fc-mail-person ${p.linked ? '' : 'is-unlinked'}`} title={p.linked ? (p.roles.join(' · ') || p.email) : 'Not linked to this festival'}>
+              <li key={p.email} className={`fc-mail-person ${p.unsubscribed ? 'is-unsubscribed' : p.linked ? '' : 'is-unlinked'}`} title={p.unsubscribed ? "Unsubscribed from this festival's emails; won't be emailed" : p.linked ? (p.roles.join(' · ') || p.email) : 'Not linked to this festival'}>
                 <span className="fc-mail-person-name">{p.name || p.email}</span>
-                <span className="fc-mail-person-role">{p.linked ? (p.roles[0] || 'Linked') : 'Not linked to this festival'}</span>
+                <span className="fc-mail-person-role">{p.unsubscribed ? "Unsubscribed, won't be emailed" : p.linked ? (p.roles[0] || 'Linked') : 'Not linked to this festival'}</span>
                 <button type="button" className="fc-mail-person-x" onClick={() => removePerson(p.email)} aria-label={`Remove ${p.name || p.email}`}><CloseIcon size={12} /></button>
               </li>
             ))}

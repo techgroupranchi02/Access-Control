@@ -4,6 +4,8 @@
  * comms_messages    one row per email a festival sends (subject, message, who sent it, status)
  * comms_recipients  one row per address per email; the background sender (commsSend.service.js) claims each
  *                   row before sending, so a person never gets the same email twice
+ * comms_suppressions addresses that unsubscribed from a festival's Communications emails (ADR 0012 Amendment 1);
+ *                   their rows are recorded as 'skipped'
  * FestiPlus-owned tables; additive and idempotent (Jenkins runs migrate on every deploy).
  */
 
@@ -53,7 +55,7 @@ async function up() {
         email VARCHAR(255) NOT NULL COMMENT 'lower-case, trimmed',
         name VARCHAR(255) NULL DEFAULT NULL,
         roles VARCHAR(500) NULL DEFAULT NULL COMMENT 'who the person is at send time, e.g. Delegate · KB26-0275',
-        status ENUM('queued','sending','sent','failed') NOT NULL DEFAULT 'queued',
+        status ENUM('queued','sending','sent','failed','skipped') NOT NULL DEFAULT 'queued',
         error VARCHAR(255) NULL DEFAULT NULL,
         smtp_message_id VARCHAR(255) NULL DEFAULT NULL,
         claimed_at DATETIME NULL DEFAULT NULL,
@@ -64,6 +66,33 @@ async function up() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
     console.log('[Migration 041] ✓ Created comms_recipients');
+  }
+
+  // Tables created before unsubscribe existed: add the 'skipped' status
+  const col = await query(
+    `SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comms_recipients' AND COLUMN_NAME = 'status'`
+  );
+  if (col.length && !String(col[0].t).includes("'skipped'")) {
+    await query(`ALTER TABLE comms_recipients MODIFY status ENUM('queued','sending','sent','failed','skipped') NOT NULL DEFAULT 'queued'`);
+    console.log("[Migration 041] ✓ comms_recipients.status: added 'skipped'");
+  }
+
+  if (await tableExists('comms_suppressions')) {
+    console.log('[Migration 041] • comms_suppressions already exists');
+  } else {
+    await query(`
+      CREATE TABLE comms_suppressions (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        event_id BIGINT UNSIGNED NOT NULL,
+        email VARCHAR(255) NOT NULL COMMENT 'lower-case, trimmed',
+        reason ENUM('unsubscribed') NOT NULL DEFAULT 'unsubscribed',
+        source VARCHAR(20) NOT NULL DEFAULT 'link' COMMENT 'link (the page) or one-click (mail app header)',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_comms_suppressions_event_email (event_id, email)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    console.log('[Migration 041] ✓ Created comms_suppressions');
   }
 
   console.log('[Migration 041] ✓ Completed.');

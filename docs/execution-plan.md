@@ -21,13 +21,14 @@ Dates are written as YYYY-MM-DD.
 
 ## In progress
 
-- **2026-12-14 Communications email, Phase 1** ([ADR 0012](adr/0012-communications-email.md); plan: Google Doc "FestiPlus Communications, Phase 1"). Day 1 (backend) and day 2 (screens) built, `uncommitted`:
+- **2026-12-14 Communications email, Phase 1** ([ADR 0012](adr/0012-communications-email.md); plan: Google Doc "FestiPlus Communications, Phase 1"). Estimate now 4 days (2 build, 1 test and deploy, 1 documentation). Day 1 and day 2 built; first part `committed` (264fc5a), unsubscribe `committed`; both pushed to `new_saas` (dev):
   - backend: [041_comms_email.js](../backend/migrations/041_comms_email.js), [commsContacts.service.js](../backend/src/core/services/commsContacts.service.js), [commsEmail.js](../backend/src/core/services/commsEmail.js), [commsSend.service.js](../backend/src/core/services/commsSend.service.js), [comms.controller.js](../backend/src/core/controllers/comms.controller.js), routes in `modules.routes.js` / `app.js`, `comms` settings in `environment.js`, `fromName` in `mail.service.js`;
   - frontend: [ComposeEmailTab.jsx](../frontend/src/core/components/communications/ComposeEmailTab.jsx), [SentEmailsTab.jsx](../frontend/src/core/components/communications/SentEmailsTab.jsx), `ChatPage.jsx`, `App.jsx` (`/chat` no longer in `DemoPagesGate`), `.fc-mail-*` in `index.css`;
-  - verified: migration 041 run twice on dev; 22 backend checks against the dev DB with a local SMTP sink and the redirect inbox (guards, groups, search, lookup, preview escaping, validation, test send, send + repeat token, counts, sender name, history, restart: stuck row failed and not re-sent); load test 1,256 delegates with the process stopped mid-send, every person once, none twice; frontend lint and build clean;
+  - verified: migration 041 run on dev; 21 backend checks against the dev DB with a local SMTP sink and the redirect inbox (guards, groups, search, lookup, preview escaping, validation, test send, send + repeat token, counts, sender name, history, restart: stuck row failed and not re-sent); load test 1,256 delegates with the process stopped mid-send, every person once, none twice; frontend lint and build clean;
   - fixed while writing the design doc: `ChatPage.jsx` now checks the `comms` module itself (the festival context treats `chat` and `comms` as aliases, so a Chat-only festival saw the email tabs and got 403s); a stray gap in the "Sending to …" line (`ComposeEmailTab.jsx`);
-  - design doc: tabs "Design" and "API and database changes" in the Google Doc "FestiPlus Communications, Phase 1" (screenshots from a local copy on sample data);
-  - left (day 3): dev deploy with `COMMS_REDIRECT_ALL_TO`, test the screens in the browser, commit, production deploy.
+  - unsubscribe (ADR 0012 Amendment 1): [commsUnsubscribe.service.js](../backend/src/core/services/commsUnsubscribe.service.js), `comms_suppressions` + `skipped` status in migration 041, public unsubscribe page and "Subscribe again" in `comms.controller.js` / `modules.routes.js` / `app.js`, List-Unsubscribe headers (`headers` in `mail.service.js`), unsubscribed shown in `ComposeEmailTab.jsx` / `SentEmailsTab.jsx`; verified with 22 checks on the dev DB, and the 21 earlier checks rerun;
+  - design doc: tabs "Design" and "API and database changes" in the Google Doc "FestiPlus Communications, Phase 1" (screenshots from a local copy on sample data), updated for unsubscribe; "Plan and estimate" has the 4-day estimate and Open questions;
+  - left: dev test with `COMMS_REDIRECT_ALL_TO`, screens in the browser; production deploy; day 4 documentation (staff guide, answers to the open questions).
 
 ## Up next
 

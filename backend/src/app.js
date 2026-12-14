@@ -29,6 +29,7 @@ const {
   guestsRouter,
   chatRouter,
   commsRouter,
+  commsPublicRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
@@ -115,6 +116,7 @@ app.use('/api/audience', audienceRouter);
 app.use('/api/attendance', attendanceRouter);
 app.use('/api/voting', votingRouter);
 app.use('/api/registration', registrationRouter);
+app.use('/api/public/comms', commsPublicRouter); // unsubscribe page (ADR 0012 Amendment 1)
 app.use('/api/public/vote', publicVoteRouter);
 app.use('/api/public', publicRegistrationRouter);
 app.use('/api/kashish-sync', kashishSyncRouter);

@@ -3,7 +3,8 @@
  *
  * The message is plain text as staff typed it. Merge fields are filled in per person ({{name}}, {{festival_name}}),
  * then the text is escaped and laid out: blank lines start a new paragraph, single line breaks are kept and web
- * links become clickable. Nothing staff type is treated as HTML.
+ * links become clickable. Nothing staff type is treated as HTML. The footer carries the person's unsubscribe link
+ * (commsUnsubscribe.service.js; ADR 0012 Amendment 1).
  */
 
 const { query } = require('../../config/database');
@@ -41,7 +42,7 @@ function paragraphHtml(text) {
  * One person's copy of the email.
  * @returns {{ subject: string, text: string, html: string }}
  */
-function renderEmail({ subject, body, name, festivalName }) {
+function renderEmail({ subject, body, name, festivalName, unsubscribeUrl }) {
   const fields = { name, festivalName };
   const subj = mergeFields(subject, fields).replace(/[\r\n]+/g, ' ').trim();
   const text = mergeFields(body, fields).replace(/\r\n?/g, '\n').trim();
@@ -65,7 +66,8 @@ function renderEmail({ subject, body, name, festivalName }) {
           </tr>
           <tr>
             <td style="padding: 16px 28px; border-top: 1px solid #e4e4e7; font-family: ${SANS}; font-size: 12px; line-height: 1.5; color: #71717a;">
-              Sent by ${esc(festivalName || 'the festival')}. Reply to this email to reach the festival.
+              Sent by ${esc(festivalName || 'the festival')}. Reply to this email to reach the festival.<br>
+              Don't want these emails? <a href="${esc(unsubscribeUrl || '#')}" style="color: #71717a; text-decoration: underline;">Unsubscribe from ${esc(festivalName || 'this festival')}'s emails</a>.
             </td>
           </tr>
         </table>
@@ -75,7 +77,8 @@ function renderEmail({ subject, body, name, festivalName }) {
 </body>
 </html>`;
 
-  const footer = `\n\n--\nSent by ${festivalName || 'the festival'}. Reply to this email to reach the festival.`;
+  const footer = `\n\n--\nSent by ${festivalName || 'the festival'}. Reply to this email to reach the festival.`
+    + (unsubscribeUrl ? `\nUnsubscribe from ${festivalName || 'this festival'}'s emails: ${unsubscribeUrl}` : '');
   return { subject: subj, text: text + footer, html };
 }
 

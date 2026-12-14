@@ -9,6 +9,10 @@
  *   POST /messages              send to groups and addresses; dry_run: true only counts the people (comms:publish)
  *   GET  /messages              sent emails with their counts (comms:view)
  *   GET  /messages/:id          one email and every recipient's status (comms:view)
+ * Public (no sign-in; ADR 0012 Amendment 1), mounted at /api/public/comms:
+ *   GET  /unsubscribe/:token    page asking to confirm
+ *   POST /unsubscribe/:token    unsubscribe (the page's button, or one click from a mail app, RFC 8058)
+ *   POST /unsubscribe/:token/undo  subscribe again (the button on the confirmation page)
  */
 
 const { query, getConnection } = require('../../config/database');
@@ -18,6 +22,7 @@ const { actorUserId, actorAdminId, FREECOMERS_ADMIN_LABEL } = require('../utils/
 const contacts = require('../services/commsContacts.service');
 const { renderEmail, festivalSender, MAX_SUBJECT, MAX_BODY } = require('../services/commsEmail');
 const sender = require('../services/commsSend.service');
+const unsub = require('../services/commsUnsubscribe.service');
 
 const MAX_LOOKUP = 5000;
 
@@ -37,7 +42,11 @@ const asList = (v) => (Array.isArray(v) ? v : []).map((x) => String(x ?? '')).fi
 async function searchContacts(req, res) {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
-    res.json(await contacts.searchContacts(getEventId(req), req.query.q || '', limit));
+    const eventId = getEventId(req);
+    const out = await contacts.searchContacts(eventId, req.query.q || '', limit);
+    const off = await unsub.suppressedSet(eventId, out.contacts.map((c) => c.email));
+    out.contacts = out.contacts.map((c) => ({ ...c, unsubscribed: off.has(c.email) }));
+    res.json(out);
   } catch (err) {
     console.error('[Comms] searchContacts:', err.message);
     res.status(500).json({ error: 'Could not search contacts.' });
@@ -55,7 +64,10 @@ async function listGroups(req, res) {
 
 async function lookup(req, res) {
   try {
-    res.json({ results: await contacts.lookupEmails(getEventId(req), asList(req.body?.emails)) });
+    const eventId = getEventId(req);
+    const results = await contacts.lookupEmails(eventId, asList(req.body?.emails));
+    const off = await unsub.suppressedSet(eventId, results.filter((r) => r.valid).map((r) => r.email));
+    res.json({ results: results.map((r) => (r.valid ? { ...r, unsubscribed: off.has(r.email) } : r)) });
   } catch (err) {
     console.error('[Comms] lookup:', err.message);
     res.status(500).json({ error: 'Could not check the addresses.' });
@@ -92,7 +104,7 @@ async function sendTest(req, res) {
     if (!contacts.isEmail(to)) return res.status(400).json({ error: 'Your account has no email address to send the test to.' });
     const { festivalName } = await festivalSender(eventId);
     const result = await sender.deliver({
-      to, subject: `[Test] ${draft.subject}`, body: draft.text, name: req.user?.name || '', festivalName, replyTo: await replyToFor(req, eventId),
+      to, subject: `[Test] ${draft.subject}`, body: draft.text, name: req.user?.name || '', festivalName, replyTo: await replyToFor(req, eventId), eventId,
     });
     if (!result.sent) return res.status(502).json({ error: result.reason || 'The test email was not sent.' });
     res.json({ sent: true, to: env.comms.redirectAllTo || to, redirected: Boolean(env.comms.redirectAllTo) });
@@ -121,12 +133,16 @@ async function send(req, res) {
     const { recipients, invalid } = await contacts.resolveRecipients(eventId, { groups, emails });
     if (invalid.length) return res.status(400).json({ error: `These aren't valid email addresses: ${invalid.slice(0, 5).join(', ')}${invalid.length > 5 ? '…' : ''}`, invalid });
     if (!recipients.length) return res.status(400).json({ error: 'Add at least one recipient.' });
+    // People who unsubscribed from this festival's emails are left out (recorded as skipped)
+    const off = await unsub.suppressedSet(eventId, recipients.map((r) => r.email));
+    const sendable = recipients.filter((r) => !off.has(r.email));
+    if (!sendable.length) return res.status(400).json({ error: "Everyone you picked has unsubscribed from this festival's emails." });
     const max = env.comms.maxRecipientsPerMessage;
-    if (recipients.length > max) {
-      return res.status(400).json({ error: `One email can go to at most ${max.toLocaleString('en-IN')} people; this one has ${recipients.length.toLocaleString('en-IN')}. Split it into smaller groups.` });
+    if (sendable.length > max) {
+      return res.status(400).json({ error: `One email can go to at most ${max.toLocaleString('en-IN')} people; this one has ${sendable.length.toLocaleString('en-IN')}. Split it into smaller groups.` });
     }
     // dry_run: only count the people (for the confirmation), queue nothing
-    if (req.body?.dry_run === true) return res.json({ recipient_count: recipients.length, dry_run: true });
+    if (req.body?.dry_run === true) return res.json({ recipient_count: sendable.length, unsubscribed_count: off.size, dry_run: true });
 
     const replyTo = await replyToFor(req, eventId);
     conn = await getConnection();
@@ -134,20 +150,21 @@ async function send(req, res) {
     const [ins] = await conn.execute(
       `INSERT INTO comms_messages (event_id, subject, body_text, reply_to, groups_json, status, recipient_count, client_token, sent_by_user_id, sent_by_admin_id)
        VALUES (?, ?, ?, ?, ?, 'sending', ?, ?, ?, ?)`,
-      [eventId, draft.subject, draft.text, replyTo, JSON.stringify(groups), recipients.length, clientToken, actorUserId(req), actorAdminId(req)]
+      [eventId, draft.subject, draft.text, replyTo, JSON.stringify(groups), sendable.length, clientToken, actorUserId(req), actorAdminId(req)]
     );
     const messageId = ins.insertId;
     for (let i = 0; i < recipients.length; i += 500) {
       const chunk = recipients.slice(i, i + 500);
       await conn.query(
-        'INSERT INTO comms_recipients (message_id, event_id, email, name, roles) VALUES ?',
-        [chunk.map((r) => [messageId, eventId, r.email, r.name ? r.name.slice(0, 255) : null, r.roles ? r.roles.slice(0, 500) : null])]
+        'INSERT INTO comms_recipients (message_id, event_id, email, name, roles, status, error) VALUES ?',
+        [chunk.map((r) => [messageId, eventId, r.email, r.name ? r.name.slice(0, 255) : null, r.roles ? r.roles.slice(0, 500) : null,
+          off.has(r.email) ? 'skipped' : 'queued', off.has(r.email) ? "Unsubscribed from this festival's emails." : null])]
       );
     }
     await conn.commit();
-    console.log(`[Comms] Event ${eventId}: email ${messageId} queued for ${recipients.length} recipient(s).`);
+    console.log(`[Comms] Event ${eventId}: email ${messageId} queued for ${sendable.length} recipient(s), ${off.size} unsubscribed left out.`);
     sender.kick();
-    res.status(201).json({ id: messageId, recipient_count: recipients.length });
+    res.status(201).json({ id: messageId, recipient_count: sendable.length, unsubscribed_count: off.size });
   } catch (err) {
     if (conn) await conn.rollback().catch(() => {});
     if (err.code === 'ER_DUP_ENTRY' && clientToken) {
@@ -164,7 +181,8 @@ async function send(req, res) {
 const COUNTS = `
   SUM(r.status = 'sent') AS sent_count,
   SUM(r.status = 'failed') AS failed_count,
-  SUM(r.status IN ('queued', 'sending')) AS waiting_count`;
+  SUM(r.status IN ('queued', 'sending')) AS waiting_count,
+  SUM(r.status = 'skipped') AS skipped_count`;
 
 // MAX(): one sender per email; keeps MySQL's only_full_group_by happy (individuals/organizations aren't unique per user)
 const SENDER = `
@@ -180,6 +198,7 @@ function shapeMessage(m) {
     sent_count: Number(m.sent_count) || 0,
     failed_count: Number(m.failed_count) || 0,
     waiting_count: Number(m.waiting_count) || 0,
+    skipped_count: Number(m.skipped_count) || 0,
     groups: typeof m.groups_json === 'string' ? JSON.parse(m.groups_json || '[]') : (m.groups_json || []),
     reply_to: m.reply_to,
     sent_by: m.sent_by || '',
@@ -229,7 +248,7 @@ async function getMessage(req, res) {
     );
     if (!rows.length) return res.status(404).json({ error: 'Email not found.' });
     const recipients = await query(
-      `SELECT email, name, roles, status, error, sent_at FROM comms_recipients WHERE message_id = ? ORDER BY (status = 'failed') DESC, id`,
+      `SELECT email, name, roles, status, error, sent_at FROM comms_recipients WHERE message_id = ? ORDER BY (status = 'failed') DESC, (status = 'skipped') DESC, id`,
       [id]
     );
     res.json({ message: { ...shapeMessage(rows[0]), body: rows[0].body_text }, recipients });
@@ -239,4 +258,90 @@ async function getMessage(req, res) {
   }
 }
 
-module.exports = { searchContacts, listGroups, lookup, preview, sendTest, send, listMessages, getMessage };
+// ── Public unsubscribe page (no sign-in) ─────────────────────────────
+
+const escHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/** a***@example.com: the link may be forwarded, so the page doesn't print the whole address. */
+function maskEmail(email) {
+  const [user, domain] = String(email).split('@');
+  return `${user.slice(0, 1)}${'*'.repeat(Math.max(user.length - 1, 2))}@${domain}`;
+}
+
+function page(res, status, title, bodyHtml) {
+  res.status(status).type('html').send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>${escHtml(title)}</title>
+<style>
+  body { margin: 0; background: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #27272a; }
+  main { max-width: 480px; margin: 64px auto; padding: 32px 28px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h1 { margin: 0 0 12px; font-size: 20px; color: #18181b; }
+  p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; }
+  .muted { color: #71717a; font-size: 13px; }
+  button { padding: 10px 18px; border: 0; border-radius: 8px; background: #b91c1c; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #fca5a5; outline-offset: 2px; }
+  button.secondary { background: #fff; color: #27272a; border: 1px solid #d4d4d8; }
+</style></head><body><main>${bodyHtml}</main></body></html>`);
+}
+
+async function unsubscribeTarget(req) {
+  const t = unsub.readToken(req.params.token);
+  if (!t) return null;
+  const { festivalName } = await festivalSender(t.eventId);
+  return { ...t, festivalName: festivalName || 'this festival' };
+}
+
+/** The confirmation, with a way back for an accidental click. */
+function unsubscribedHtml(t, token) {
+  return `<h1>You're unsubscribed</h1><p>${escHtml(maskEmail(t.email))} won't get any more emails from ${escHtml(t.festivalName)} sent through FestiPlus.</p>
+<form method="post" action="${escHtml(encodeURIComponent(token))}/undo"><button type="submit" class="secondary">Subscribe again</button></form>
+<p class="muted">Clicked by mistake? Subscribe again and you'll get the festival's emails as before.</p>`;
+}
+
+const INVALID = '<h1>This link isn\'t valid</h1><p>The unsubscribe link is incomplete or was changed. Use the link at the bottom of the email you received.</p>';
+
+async function unsubscribePage(req, res) {
+  try {
+    const t = await unsubscribeTarget(req);
+    if (!t) return page(res, 400, 'Link not valid', INVALID);
+    if (await unsub.isSuppressed(t.eventId, t.email)) {
+      return page(res, 200, 'Unsubscribed', unsubscribedHtml(t, req.params.token));
+    }
+    return page(res, 200, 'Unsubscribe', `<h1>Unsubscribe from ${escHtml(t.festivalName)}?</h1>
+<p>${escHtml(maskEmail(t.email))} will stop getting emails that ${escHtml(t.festivalName)} sends to its delegates, filmmakers, jury and team through FestiPlus.</p>
+<form method="post"><button type="submit">Unsubscribe</button></form>
+<p class="muted">Other festivals' emails, and messages about your own registration or submission, aren't affected.</p>`);
+  } catch (err) {
+    console.error('[Comms] unsubscribePage:', err.message);
+    return page(res, 500, 'Something went wrong', '<h1>Something went wrong</h1><p>Please try the link again in a few minutes.</p>');
+  }
+}
+
+async function unsubscribe(req, res) {
+  try {
+    const t = await unsubscribeTarget(req);
+    if (!t) return page(res, 400, 'Link not valid', INVALID);
+    const oneClick = String(req.body?.['List-Unsubscribe'] || '') === 'One-Click';
+    await unsub.suppress(t.eventId, t.email, { source: oneClick ? 'one-click' : 'link' });
+    console.log(`[Comms] Event ${t.eventId}: an address unsubscribed (${oneClick ? 'one-click' : 'link'}).`);
+    return page(res, 200, 'Unsubscribed', unsubscribedHtml(t, req.params.token));
+  } catch (err) {
+    console.error('[Comms] unsubscribe:', err.message);
+    return page(res, 500, 'Something went wrong', '<h1>Something went wrong</h1><p>You weren\'t unsubscribed. Please try the link again in a few minutes.</p>');
+  }
+}
+
+async function resubscribe(req, res) {
+  try {
+    const t = await unsubscribeTarget(req);
+    if (!t) return page(res, 400, 'Link not valid', INVALID);
+    await unsub.unsuppress(t.eventId, t.email);
+    console.log(`[Comms] Event ${t.eventId}: an address subscribed again.`);
+    return page(res, 200, 'Subscribed again', `<h1>You're subscribed again</h1><p>${escHtml(maskEmail(t.email))} will get ${escHtml(t.festivalName)}'s emails again.</p>`);
+  } catch (err) {
+    console.error('[Comms] resubscribe:', err.message);
+    return page(res, 500, 'Something went wrong', '<h1>Something went wrong</h1><p>Please try again in a few minutes.</p>');
+  }
+}
+
+module.exports = { searchContacts, listGroups, lookup, preview, sendTest, send, listMessages, getMessage, unsubscribePage, unsubscribe, resubscribe };

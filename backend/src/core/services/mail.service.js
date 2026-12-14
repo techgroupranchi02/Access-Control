@@ -31,12 +31,13 @@ function getTransporter() {
 }
 
 /**
- * @param {{ to: string, subject: string, html: string, text?: string, replyTo?: string, attachments?: Array, fromName?: string }} message
+ * @param {{ to: string, subject: string, html: string, text?: string, replyTo?: string, attachments?: Array, fromName?: string, headers?: object }} message
  *        attachments: nodemailer attachments, e.g. inline images { filename, content, cid }
  *        fromName: display name for this email (e.g. the festival's name); the address is always MAIL_FROM_ADDRESS
+ *        headers: extra headers, e.g. List-Unsubscribe
  * @returns {Promise<{ sent: boolean, to: string, reason?: string, messageId?: string }>}
  */
-async function sendMail({ to, subject, html, text, replyTo, attachments, fromName }) {
+async function sendMail({ to, subject, html, text, replyTo, attachments, fromName, headers }) {
   if (!to) return { sent: false, to: '', reason: 'No email address.' };
   if (!isMailConfigured()) return { sent: false, to, reason: "Email isn't set up on the server." };
   try {
@@ -47,7 +48,8 @@ async function sendMail({ to, subject, html, text, replyTo, attachments, fromNam
       html,
       text,
       replyTo,
-      attachments
+      attachments,
+      headers
     });
     const accepted = (info.accepted || []).map(String);
     console.log(`[Mail] Sent "${subject}" to ${to}: ${info.response || 'ok'}`);

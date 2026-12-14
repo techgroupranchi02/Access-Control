@@ -24,6 +24,7 @@ function statusOf(m) {
 }
 
 const RECIPIENT_STATUS = {
+  skipped: { tone: 'neutral', label: 'Unsubscribed' },
   sent: { tone: 'success', label: 'Sent' },
   failed: { tone: 'danger', label: 'Failed' },
   queued: { tone: 'neutral', label: 'Waiting' },
@@ -59,10 +60,11 @@ function MessageDetail({ id, onBack }) {
   const m = data.message;
   const st = statusOf(m);
   const filters = [
-    { id: 'all', label: 'Everyone', count: m.recipient_count },
+    { id: 'all', label: 'Everyone', count: m.recipient_count + m.skipped_count },
     { id: 'sent', label: 'Sent', count: m.sent_count },
     { id: 'failed', label: 'Failed', count: m.failed_count },
     ...(m.waiting_count ? [{ id: 'waiting', label: 'Waiting', count: m.waiting_count }] : []),
+    ...(m.skipped_count ? [{ id: 'skipped', label: 'Unsubscribed', count: m.skipped_count }] : []),
   ];
 
   return (
@@ -78,7 +80,7 @@ function MessageDetail({ id, onBack }) {
       <pre className="fc-mail-body">{m.body}</pre>
 
       <div className="fc-comms-label-row">
-        <p className="fc-comms-label">Recipients <span>{fmt(m.recipient_count)}</span></p>
+        <p className="fc-comms-label">Recipients <span>{fmt(m.recipient_count + m.skipped_count)}</span></p>
         <div className="fc-comms-chips fc-mail-filter" role="group" aria-label="Show">
           {filters.map((f) => (
             <button key={f.id} type="button" aria-pressed={filter === f.id} className={`fc-comms-chip ${filter === f.id ? 'is-active' : ''}`} onClick={() => setFilter(f.id)}>
@@ -156,7 +158,7 @@ export default function SentEmailsTab({ openId, onOpen }) {
               <button type="button" className="fc-mail-row-title" onClick={(e) => { e.stopPropagation(); onOpen(m.id); }}>{m.subject}</button>
               <span className="fc-comms-row-meta">
                 To {fmt(m.recipient_count)} {m.recipient_count === 1 ? 'person' : 'people'}{to.length ? `, including ${to.join(', ')}` : ''}
-                {' · '}{fmt(m.sent_count)} sent{m.failed_count ? ` · ${fmt(m.failed_count)} failed` : ''}{m.waiting_count ? ` · ${fmt(m.waiting_count)} waiting` : ''}
+                {' · '}{fmt(m.sent_count)} sent{m.failed_count ? ` · ${fmt(m.failed_count)} failed` : ''}{m.waiting_count ? ` · ${fmt(m.waiting_count)} waiting` : ''}{m.skipped_count ? ` · ${fmt(m.skipped_count)} unsubscribed, left out` : ''}
               </span>
             </div>
           </li>

@@ -8,7 +8,7 @@
 ## Context
 - The Communications page showed "Coming soon" to every festival except the test festival, which sees demo tabs (ADR 0011 Amendment 2).
 - Festivals need to email people at once: delegates, filmmakers, jury and team, and also addresses that aren't linked to the festival. Staff must be able to search those people and see who each one is.
-- The owner fixed Phase 1 at 3 days (2 build, 1 test and deploy). Rich text, unsubscribe, a daily limit, sub-groups and "Retry failed" are Phase 2.
+- The owner fixed Phase 1 at 3 days (2 build, 1 test and deploy), later 4 days with 1 day of documentation. Rich text, a daily limit, sub-groups and "Retry failed" are Phase 2; unsubscribe is in Phase 1 (Amendment 1).
 
 ## Decision
 1. **One copy per person.** Every recipient gets their own email (never To/CC/BCC lists), so addresses stay private and `{{name}}` works.
@@ -38,6 +38,15 @@
 | `GET /messages`, `GET /messages/:id` | `comms:view` |
 
 ## Consequences
-- No unsubscribe link yet. Bulk mail without one raises the risk of spam complaints, which Amazon SES watches; it is the first Phase 2 item.
+- Unsubscribe was first left for Phase 2; the owner moved it into Phase 1 on 14 Dec 2026 (Amendment 1).
 - Speed: each email opens its own SMTP connection (about 15 a second in a local test); the default rate of 5 a second sends 1,300 emails in about 4–5 minutes.
 - Check the SES account's sending quota before the first large send.
+
+## Amendment 1 (2026-12-14): unsubscribe in Phase 1
+- **Why:** the owner moved unsubscribe into Phase 1 (estimate now 4 days: 2 build, 1 test and deploy, 1 documentation). Bulk email without it risks spam complaints, which Amazon SES watches.
+- **Per festival.** An address can stop one festival's Communications emails; other festivals, delegate confirmations and team invitations aren't affected. Stored in `comms_suppressions` (event, address, source `link` / `one-click`; migration 041, unique per festival).
+- **Signed link** (`commsUnsubscribe.service.js`): `base64url({e: eventId, m: email}).HMAC-SHA256`, key derived from `JWT_SECRET_KEY`; built on `FRONTEND_URL` (`/api/public/comms/unsubscribe/:token`, nginx sends `/api` to the backend). No new setting. A changed or forged token gets a 400 page.
+- **Confirm first.** `GET` shows a page (address masked) and changes nothing, so mail scanners that open links don't unsubscribe anyone; `POST` unsubscribes. Mail apps get `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058) and post to the same link. `POST …/undo` ("Subscribe again") removes it, for accidental clicks; staff can't re-add someone.
+- **Sending.** `POST /api/comms/messages` leaves unsubscribed people out (dry run returns `unsubscribed_count`; refused if everyone picked has unsubscribed) and stores them as `comms_recipients.status = 'skipped'`; the sender skips anyone who unsubscribes after the email was queued. Search and lookup return `unsubscribed: true`; New email shows them crossed out; Sent shows "Unsubscribed" with its own filter and `skipped_count`.
+- **Verified:** 22 checks on the dev DB (signed and forged links, confirm page, page and one-click unsubscribe, per festival, subscribe again, dry run and send leave them out, late unsubscribe skipped, headers and footer link).
+

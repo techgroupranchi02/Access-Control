@@ -17777,6 +17777,9 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-person-name { font-weight: 600; color: var(--fc-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .fc-mail-person-role { font-size: 0.6875rem; color: var(--fc-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .fc-mail-person.is-unlinked .fc-mail-person-role { color: var(--fc-warning-text); }
+.fc-mail-person.is-unsubscribed { border-style: dashed; background: var(--fc-surface-subtle); opacity: .75; }
+.fc-mail-person.is-unsubscribed .fc-mail-person-name { text-decoration: line-through; }
+.fc-mail-unsub-note { font-style: normal; color: var(--fc-warning-text); }
 .fc-mail-person-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: none; border-radius: 50%; background: transparent; color: var(--fc-text-muted); cursor: pointer; }
 .fc-mail-person-x:hover { background: var(--fc-surface-hover); color: var(--fc-text-main); }
 .fc-mail-person-x:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
