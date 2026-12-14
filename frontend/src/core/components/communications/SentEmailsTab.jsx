@@ -1,0 +1,167 @@
+/**
+ * Communications › Sent (docs/adr/0012-communications-email.md).
+ *
+ * Every email the festival sent: subject, who sent it, when, and how many were sent, failed or are still waiting.
+ * Opening one shows the message and each recipient's status (with the mail server's reason for failures). The list
+ * refreshes every few seconds while an email is still sending. API: GET /api/comms/messages(/:id).
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import api from '../../services/api';
+import { ArrowBackIcon, SearchIcon } from '../common/Icons';
+import { StatusChip } from '../common/PageParts';
+
+const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
+const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const POLL_MS = 3000;
+const GROUP_LABELS = { delegates: 'all delegates', filmmakers: 'all filmmakers', jury: 'jury', team: 'team' };
+
+function statusOf(m) {
+  if (m.status === 'sending') return { tone: 'info', label: `Sending · ${fmt(m.sent_count + m.failed_count)} of ${fmt(m.recipient_count)}` };
+  if (m.status === 'failed') return { tone: 'danger', label: 'Not sent' };
+  if (m.failed_count > 0) return { tone: 'warning', label: 'Sent, some failed' };
+  return { tone: 'success', label: 'Sent' };
+}
+
+const RECIPIENT_STATUS = {
+  sent: { tone: 'success', label: 'Sent' },
+  failed: { tone: 'danger', label: 'Failed' },
+  queued: { tone: 'neutral', label: 'Waiting' },
+  sending: { tone: 'info', label: 'Sending' },
+};
+
+function MessageDetail({ id, onBack }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [q, setQ] = useState('');
+
+  const load = useCallback(() => api.get(`/comms/messages/${id}`)
+    .then((r) => { setData(r.data); setError(''); })
+    .catch((err) => setError(err?.response?.data?.error || 'Could not load the email.')), [id]);
+
+  useEffect(() => { load(); }, [load]);
+  const sending = data?.message?.status === 'sending';
+  useEffect(() => {
+    if (!sending) return undefined;
+    const t = setInterval(load, POLL_MS);
+    return () => clearInterval(t);
+  }, [sending, load]);
+
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return (data?.recipients || []).filter((r) => (filter === 'all' || r.status === filter || (filter === 'waiting' && (r.status === 'queued' || r.status === 'sending')))
+      && (!needle || r.email.includes(needle) || (r.name || '').toLowerCase().includes(needle)));
+  }, [data, filter, q]);
+
+  if (error) return <div><button type="button" className="fc-sched-link" onClick={onBack}><ArrowBackIcon size={14} /> All sent emails</button><p className="fc-comms-empty">{error}</p></div>;
+  if (!data) return <p className="fc-comms-empty">Loading…</p>;
+  const m = data.message;
+  const st = statusOf(m);
+  const filters = [
+    { id: 'all', label: 'Everyone', count: m.recipient_count },
+    { id: 'sent', label: 'Sent', count: m.sent_count },
+    { id: 'failed', label: 'Failed', count: m.failed_count },
+    ...(m.waiting_count ? [{ id: 'waiting', label: 'Waiting', count: m.waiting_count }] : []),
+  ];
+
+  return (
+    <div className="fc-mail-detail">
+      <button type="button" className="fc-sched-link" onClick={onBack}><ArrowBackIcon size={14} /> All sent emails</button>
+      <h2 className="fc-mail-detail-title">{m.subject}</h2>
+      <p className="fc-comms-row-top">
+        <StatusChip tone={st.tone}>{st.label}</StatusChip>
+        <span>{when(m.created_at)}</span>
+        <span>By {m.sent_by || 'unknown'}</span>
+        {m.reply_to && <span>Replies to {m.reply_to}</span>}
+      </p>
+      <pre className="fc-mail-body">{m.body}</pre>
+
+      <div className="fc-comms-label-row">
+        <p className="fc-comms-label">Recipients <span>{fmt(m.recipient_count)}</span></p>
+        <div className="fc-comms-chips fc-mail-filter" role="group" aria-label="Show">
+          {filters.map((f) => (
+            <button key={f.id} type="button" aria-pressed={filter === f.id} className={`fc-comms-chip ${filter === f.id ? 'is-active' : ''}`} onClick={() => setFilter(f.id)}>
+              {f.label} <span>{fmt(f.count)}</span>
+            </button>
+          ))}
+        </div>
+        <label className="fc-mail-search-box fc-mail-search-small">
+          <SearchIcon size={14} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a recipient" aria-label="Find a recipient" />
+        </label>
+      </div>
+
+      {rows.length === 0 ? <p className="fc-comms-empty">Nobody here.</p> : (
+        <div className="fc-mail-table-wrap">
+          <table className="fc-mail-table">
+            <thead><tr><th>Recipient</th><th>Who</th><th>Status</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const rs = RECIPIENT_STATUS[r.status] || RECIPIENT_STATUS.queued;
+                return (
+                  <tr key={r.email}>
+                    <td><strong>{r.name || r.email}</strong>{r.name && <span className="fc-mail-sub">{r.email}</span>}</td>
+                    <td className="fc-mail-sub">{(r.roles || '').split(' | ').join(' · ')}</td>
+                    <td>
+                      <StatusChip tone={rs.tone}>{rs.label}</StatusChip>
+                      {r.status === 'sent' && r.sent_at && <span className="fc-mail-sub">{when(r.sent_at)}</span>}
+                      {r.status === 'failed' && r.error && <span className="fc-mail-sub fc-mail-error">{r.error}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function SentEmailsTab({ openId, onOpen }) {
+  const [messages, setMessages] = useState(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => api.get('/comms/messages')
+    .then((r) => { setMessages(r.data.messages || []); setError(''); })
+    .catch((err) => setError(err?.response?.data?.error || 'Could not load sent emails.')), []);
+
+  useEffect(() => { if (!openId) load(); }, [openId, load]);
+  const anySending = (messages || []).some((m) => m.status === 'sending');
+  useEffect(() => {
+    if (!anySending || openId) return undefined;
+    const t = setInterval(load, POLL_MS);
+    return () => clearInterval(t);
+  }, [anySending, openId, load]);
+
+  if (openId) return <MessageDetail id={openId} onBack={() => onOpen(null)} />;
+  if (error) return <p className="fc-comms-empty">{error}</p>;
+  if (!messages) return <p className="fc-comms-empty">Loading…</p>;
+  if (!messages.length) return <p className="fc-comms-empty">No emails sent yet. Use New email to write one.</p>;
+
+  return (
+    <ul className="fc-comms-rows">
+      {messages.map((m) => {
+        const st = statusOf(m);
+        const to = (m.groups || []).map((g) => GROUP_LABELS[g] || g);
+        return (
+          <li key={m.id} className="fc-comms-row fc-ui-row is-clickable" onClick={() => onOpen(m.id)}>
+            <div className="fc-comms-row-main">
+              <span className="fc-comms-row-top">
+                <StatusChip tone={st.tone}>{st.label}</StatusChip>
+                <span>{when(m.created_at)}</span>
+                <span>By {m.sent_by || 'unknown'}</span>
+              </span>
+              <button type="button" className="fc-mail-row-title" onClick={(e) => { e.stopPropagation(); onOpen(m.id); }}>{m.subject}</button>
+              <span className="fc-comms-row-meta">
+                To {fmt(m.recipient_count)} {m.recipient_count === 1 ? 'person' : 'people'}{to.length ? `, including ${to.join(', ')}` : ''}
+                {' · '}{fmt(m.sent_count)} sent{m.failed_count ? ` · ${fmt(m.failed_count)} failed` : ''}{m.waiting_count ? ` · ${fmt(m.waiting_count)} waiting` : ''}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

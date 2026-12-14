@@ -28,6 +28,7 @@ const {
   departmentsRouter,
   guestsRouter,
   chatRouter,
+  commsRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
@@ -103,6 +104,7 @@ app.use('/api/tasks', tasksRouter);
 app.use('/api/departments', departmentsRouter);
 app.use('/api/guests', guestsRouter);
 app.use('/api/chat', chatRouter);
+app.use('/api/comms', commsRouter);
 app.use('/api/sponsors', sponsorsRouter);
 app.use('/api/payouts', payoutsRouter);
 app.use('/api/discounts', discountsRouter);
@@ -156,6 +158,8 @@ async function start() {
     // Pull Kashish votes automatically while any voting window is open (docs/adr/0003)
     require('./core/services/kashishSyncScheduler').startKashishAutoSync();
     require('./core/services/logRetention.service').startLogRetention();
+    // Send queued Communications emails (docs/adr/0012)
+    require('./core/services/commsSend.service').startCommsSender();
   });
 }
 

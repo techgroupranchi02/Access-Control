@@ -112,6 +112,17 @@ const env = {
     fromName: process.env.MAIL_FROM_NAME || 'FestiPlus'
   },
 
+  // Communications email (docs/adr/0012-communications-email.md)
+  comms: {
+    // Emails sent per second by the background sender (commsSend.service.js); keep under the mail account's rate
+    sendRatePerSec: Math.min(Math.max(parseFloat(process.env.COMMS_SEND_RATE_PER_SEC) || 5, 0.2), 50),
+    // Most recipients one email can have
+    maxRecipientsPerMessage: Math.max(parseInt(process.env.COMMS_MAX_RECIPIENTS_PER_MESSAGE, 10) || 2000, 1),
+    // Dev and staging: every email goes to this inbox instead (the real address goes in the subject), because their
+    // databases hold copies of real people. Leave unset only in production.
+    redirectAllTo: (process.env.COMMS_REDIRECT_ALL_TO || '').trim().toLowerCase()
+  },
+
   // Kashish External Votes API
   // No fallback: the key must come from .env (the old fallback was published in Kashish's docs)
   kashishApiKey: process.env.KASHISH_API_KEY || '',

@@ -21,7 +21,13 @@ Dates are written as YYYY-MM-DD.
 
 ## In progress
 
-_Nothing in progress._
+- **2026-12-14 Communications email, Phase 1** ([ADR 0012](adr/0012-communications-email.md); plan: Google Doc "FestiPlus Communications, Phase 1"). Day 1 (backend) and day 2 (screens) built, `uncommitted`:
+  - backend: [041_comms_email.js](../backend/migrations/041_comms_email.js), [commsContacts.service.js](../backend/src/core/services/commsContacts.service.js), [commsEmail.js](../backend/src/core/services/commsEmail.js), [commsSend.service.js](../backend/src/core/services/commsSend.service.js), [comms.controller.js](../backend/src/core/controllers/comms.controller.js), routes in `modules.routes.js` / `app.js`, `comms` settings in `environment.js`, `fromName` in `mail.service.js`;
+  - frontend: [ComposeEmailTab.jsx](../frontend/src/core/components/communications/ComposeEmailTab.jsx), [SentEmailsTab.jsx](../frontend/src/core/components/communications/SentEmailsTab.jsx), `ChatPage.jsx`, `App.jsx` (`/chat` no longer in `DemoPagesGate`), `.fc-mail-*` in `index.css`;
+  - verified: migration 041 run twice on dev; 22 backend checks against the dev DB with a local SMTP sink and the redirect inbox (guards, groups, search, lookup, preview escaping, validation, test send, send + repeat token, counts, sender name, history, restart: stuck row failed and not re-sent); load test 1,256 delegates with the process stopped mid-send, every person once, none twice; frontend lint and build clean;
+  - fixed while writing the design doc: `ChatPage.jsx` now checks the `comms` module itself (the festival context treats `chat` and `comms` as aliases, so a Chat-only festival saw the email tabs and got 403s); a stray gap in the "Sending to …" line (`ComposeEmailTab.jsx`);
+  - design doc: tabs "Design" and "API and database changes" in the Google Doc "FestiPlus Communications, Phase 1" (screenshots from a local copy on sample data);
+  - left (day 3): dev deploy with `COMMS_REDIRECT_ALL_TO`, test the screens in the browser, commit, production deploy.
 
 ## Up next
 
@@ -38,6 +44,8 @@ _Nothing in progress._
 - **Optional: move Edit Member to its own page** (`/team/:id/edit`), like Add Team Member and Add Custom Group.
 
 ## Needs action
+
+- **Communications email env keys** (owner: whoever runs Jenkins): add `COMMS_REDIRECT_ALL_TO=<a test inbox>` to the **dev** env credential before dev gets a mail server; production needs no new key (defaults: 5/s, 2,000 per email). Check the SES sending quota before the first large send.
 
 - **Production: new page look for the test festival** (owner: whoever deploys). Set `NEW_LOOK_EVENT_IDS=14692` in the production backend `.env` and reload, if the test festival should show the new look there too. Leave it unset for real festivals until the look is approved.
 | Since | Item | Owner | Notes |

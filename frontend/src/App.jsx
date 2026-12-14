@@ -58,7 +58,7 @@ import { useCanViewRoster } from './core/hooks/useCanViewRoster';
 
 import pluginRegistry from './config/pluginRegistry';
 
-import { LockIcon, ArrowForwardIcon, ScheduleIcon, ChecklistIcon, StarIcon, PersonIcon, InboxIcon, SearchIcon, InsightsIcon } from './core/components/common/Icons';
+import { LockIcon, ArrowForwardIcon, ScheduleIcon, ChecklistIcon, StarIcon, PersonIcon, SearchIcon, InsightsIcon } from './core/components/common/Icons';
 // Loading fallback for lazy-loaded plugins
 function PluginLoading() {
   return (
@@ -598,9 +598,8 @@ function App() {
               element={
                 <ModuleGate anyOf={['comms', 'chat']} fallback={<AccessDenied module="comms" />}>
                   <PermissionGate anyPermissions={['comms:view', 'comms.view', 'chat:view', 'chat.view']} fallback={<AccessDenied />}>
-                    <DemoPagesGate title="Communications" icon={<InboxIcon size={26} />}>
-                      <ChatPage />
-                    </DemoPagesGate>
+                    {/* Real email for every festival with the module; demo tabs and "Coming soon" are decided in the page (ADR 0012) */}
+                    <ChatPage />
                   </PermissionGate>
                 </ModuleGate>
               }

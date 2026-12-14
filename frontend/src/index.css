@@ -17746,6 +17746,60 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-comms-chip.is-active { background: var(--fc-brand-tint); border-color: var(--fc-brand-border); color: var(--fc-brand-text); font-weight: 600; }
 .fc-comms-chip.is-active span { color: var(--fc-brand-text); }
 .fc-comms-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-comms-chip:disabled { opacity: .5; cursor: default; }
+
+/* Communications › New email / Sent (ADR 0012) */
+.fc-mail-compose { max-width: 860px; }
+.fc-mail-search { position: relative; margin-bottom: 10px; }
+.fc-mail-search-box { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); color: var(--fc-text-muted); }
+.fc-mail-search-box:focus-within { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-mail-search-box input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: var(--fc-font-family); font-size: 0.875rem; color: var(--fc-text-main); }
+.fc-mail-search-box input::placeholder { color: var(--fc-text-light); }
+.fc-mail-search-small { padding: 5px 10px; }
+.fc-mail-search-small input { font-size: 0.8125rem; }
+.fc-mail-results { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 340px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-elevated); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.fc-mail-result { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: none; border-radius: 8px; background: none; text-align: left; font-family: var(--fc-font-family); cursor: pointer; }
+.fc-mail-result:hover, .fc-mail-result:focus-visible { background: var(--fc-surface-hover); outline: none; }
+.fc-mail-result:disabled { cursor: default; opacity: .6; }
+.fc-mail-result-name { font-size: 0.875rem; font-weight: 600; color: var(--fc-text-main); }
+.fc-mail-result-name em { font-style: normal; font-weight: 500; color: var(--fc-text-muted); }
+.fc-mail-result-email { font-size: 0.75rem; color: var(--fc-text-secondary); }
+.fc-mail-result-roles { font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-result-empty { padding: 10px; font-size: 0.8125rem; color: var(--fc-text-muted); }
+.fc-mail-paste { display: flex; gap: 8px; align-items: center; }
+.fc-mail-paste input { flex: 1; min-width: 0; padding: 8px 0; border: none; border-bottom: 1px solid var(--fc-border); background: transparent; font-family: var(--fc-font-family); font-size: 0.8125rem; color: var(--fc-text-main); outline: none; }
+.fc-mail-paste input:focus { border-bottom-color: var(--fc-brand); }
+.fc-mail-paste input::placeholder { color: var(--fc-text-light); }
+.fc-mail-invalid { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.8125rem; color: var(--fc-danger-text); }
+.fc-mail-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.fc-mail-person { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--fc-border); border-radius: 999px; background: var(--fc-surface-subtle); font-size: 0.8125rem; }
+.fc-mail-person.is-unlinked { border-style: dashed; border-color: var(--fc-warning-border); background: var(--fc-warning-bg); }
+.fc-mail-person-name { font-weight: 600; color: var(--fc-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.fc-mail-person-role { font-size: 0.6875rem; color: var(--fc-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.fc-mail-person.is-unlinked .fc-mail-person-role { color: var(--fc-warning-text); }
+.fc-mail-person-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: none; border-radius: 50%; background: transparent; color: var(--fc-text-muted); cursor: pointer; }
+.fc-mail-person-x:hover { background: var(--fc-surface-hover); color: var(--fc-text-main); }
+.fc-mail-person-x:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-mail-hint { margin: 6px 0 0; font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-preview { margin-top: 14px; border: 1px solid var(--fc-border); border-radius: 10px; overflow: hidden; }
+.fc-mail-preview-head { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--fc-border); background: var(--fc-surface-subtle); font-size: 0.8125rem; color: var(--fc-text-secondary); }
+.fc-mail-preview-head strong { margin-right: 6px; color: var(--fc-text-muted); font-weight: 600; }
+.fc-mail-preview-head .fc-mail-hint { margin: 0; }
+.fc-mail-preview-frame { display: block; width: 100%; height: 460px; border: none; }
+.fc-mail-row-title { padding: 0; border: none; background: none; text-align: left; font-family: var(--fc-font-family); font-size: 0.9375rem; font-weight: 600; color: var(--fc-text-main); cursor: pointer; }
+.fc-mail-row-title:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); border-radius: 4px; }
+.fc-mail-detail { max-width: 1100px; }
+.fc-mail-detail .fc-sched-link { display: inline-flex; align-items: center; gap: 4px; }
+.fc-mail-detail-title { margin: 12px 0 6px; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
+.fc-mail-body { margin: 14px 0 22px; padding: 14px 16px; max-height: 260px; overflow: auto; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: var(--fc-surface-subtle); font-family: var(--fc-font-family); font-size: 0.8125rem; line-height: 1.6; color: var(--fc-text-secondary); white-space: pre-wrap; word-break: break-word; }
+.fc-mail-filter { margin-bottom: 0; }
+.fc-mail-table-wrap { overflow-x: auto; }
+.fc-mail-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.fc-mail-table th { padding: 8px 10px; border-bottom: 1px solid var(--fc-border-strong); text-align: left; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fc-text-muted); }
+.fc-mail-table td { padding: 10px; border-bottom: 1px solid var(--fc-border-subtle); vertical-align: top; color: var(--fc-text-main); }
+.fc-mail-table td strong { display: block; font-weight: 600; }
+.fc-mail-sub { display: block; margin-top: 2px; font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-error { color: var(--fc-danger-text); }
 
 /* List rows */
 .fc-comms-rows { list-style: none; margin: 0; padding: 0; max-width: 1100px; }

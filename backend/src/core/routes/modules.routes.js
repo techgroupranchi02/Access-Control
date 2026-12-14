@@ -1,7 +1,7 @@
 /**
  * Modules Routes
  * Connects controllers for all declarative edition modules:
- * Reviews, Calendar, Tasks, Departments, Guests, Chat, Sponsors, Payouts, Settings.
+ * Reviews, Calendar, Tasks, Departments, Guests, Chat, Communications email, Sponsors, Payouts, Settings.
  */
 
 const express = require('express');
@@ -13,6 +13,7 @@ const reviewController = require('../controllers/review.controller');
 const scheduleController = require('../controllers/schedule.controller');
 const guestController = require('../controllers/guest.controller');
 const chatController = require('../controllers/chat.controller');
+const commsController = require('../controllers/comms.controller');
 const sponsorController = require('../controllers/sponsor.controller');
 const payoutController = require('../controllers/payout.controller');
 const departmentController = require('../controllers/department.controller');
@@ -27,6 +28,7 @@ const tasksRouter = express.Router();
 const departmentsRouter = express.Router();
 const guestsRouter = express.Router();
 const chatRouter = express.Router();
+const commsRouter = express.Router();
 const sponsorsRouter = express.Router();
 const payoutsRouter = express.Router();
 const settingsRouter = express.Router();
@@ -40,6 +42,7 @@ const discountsRouter = express.Router();
   departmentsRouter,
   guestsRouter,
   chatRouter,
+  commsRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
@@ -77,6 +80,17 @@ guestsRouter.post('/:id/print-badge', requirePermission('guest:edit'), guestCont
 chatRouter.get('/channels', requirePermission('chat:view'), chatController.listChannels);
 chatRouter.get('/channels/:channelId/messages', requirePermission('chat:view'), chatController.listMessages);
 chatRouter.post('/channels/:channelId/messages', requirePermission('chat:view'), chatController.sendMessage);
+
+// ── Communications email (docs/adr/0012-communications-email.md) ─────
+commsRouter.use(requireModule('comms'));
+commsRouter.get('/contacts', requirePermission('comms:view'), commsController.searchContacts);
+commsRouter.post('/contacts/lookup', requirePermission('comms:view'), commsController.lookup);
+commsRouter.get('/groups', requirePermission('comms:view'), commsController.listGroups);
+commsRouter.post('/messages/preview', requirePermission('comms:view'), commsController.preview);
+commsRouter.post('/messages/test', requirePermission('comms:publish'), commsController.sendTest);
+commsRouter.post('/messages', requirePermission('comms:publish'), commsController.send);
+commsRouter.get('/messages', requirePermission('comms:view'), commsController.listMessages);
+commsRouter.get('/messages/:id', requirePermission('comms:view'), commsController.getMessage);
 
 // ── Sponsors ──────────────────────────────────────────────────────────
 sponsorsRouter.get('/', requirePermission('sponsors:view'), sponsorController.list);
@@ -141,6 +155,7 @@ module.exports = {
   departmentsRouter,
   guestsRouter,
   chatRouter,
+  commsRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,

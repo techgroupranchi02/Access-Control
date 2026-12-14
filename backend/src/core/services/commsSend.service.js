@@ -1,0 +1,136 @@
+/**
+ * Background sender for Communications email (docs/adr/0012-communications-email.md).
+ *
+ * Every recipient is a comms_recipients row. The sender claims one queued row at a time with a single UPDATE
+ * (status queued → sending), sends it, then records sent or failed. A row is only ever claimed once, so nobody gets
+ * the same email twice, even if two sender loops run at the same time. Rows still queued when the server stops are
+ * sent after it starts again. A row left in "sending" by a restart is not sent again (it may already have gone out):
+ * it is marked failed with a reason, after a grace period.
+ *
+ * Rate: COMMS_SEND_RATE_PER_SEC. Dev and staging: COMMS_REDIRECT_ALL_TO sends every email to one test inbox.
+ */
+
+const { query } = require('../../config/database');
+const env = require('../../config/environment');
+const { sendMail } = require('./mail.service');
+const { renderEmail, festivalSender } = require('./commsEmail');
+
+const SWEEP_MS = 30 * 1000;
+const STUCK_MINUTES = 5;
+const INTERRUPTED = 'The server restarted while this email was being sent, so it may not have gone out.';
+
+let running = false;
+let started = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Claim the next queued recipient, or null. */
+async function claimNext() {
+  const res = await query(
+    `UPDATE comms_recipients SET status = 'sending', claimed_at = NOW(), id = LAST_INSERT_ID(id)
+     WHERE status = 'queued' ORDER BY id LIMIT 1`
+  );
+  if (!res.affectedRows) return null;
+  const rows = await query(
+    `SELECT r.id, r.message_id, r.email, r.name, m.event_id, m.subject, m.body_text, m.reply_to
+     FROM comms_recipients r JOIN comms_messages m ON m.id = r.message_id
+     WHERE r.id = ?`, [res.insertId]
+  );
+  return rows[0] || null;
+}
+
+/** Mark a message finished once none of its recipients are waiting. */
+async function finishMessage(messageId) {
+  await query(
+    `UPDATE comms_messages m
+     SET m.status = IF(EXISTS (SELECT 1 FROM comms_recipients r WHERE r.message_id = m.id AND r.status = 'sent'), 'sent', 'failed'),
+         m.finished_at = NOW()
+     WHERE m.id = ? AND m.status = 'sending'
+       AND NOT EXISTS (SELECT 1 FROM comms_recipients r WHERE r.message_id = m.id AND r.status IN ('queued', 'sending'))`,
+    [messageId]
+  );
+}
+
+/** Send one email now (also used for "Send a test to me"). */
+async function deliver({ to, subject, body, name, festivalName, replyTo }) {
+  const mail = renderEmail({ subject, body, name, festivalName });
+  const redirect = env.comms.redirectAllTo;
+  return sendMail({
+    to: redirect || to,
+    subject: redirect ? `[To ${to}] ${mail.subject}` : mail.subject,
+    text: mail.text,
+    html: mail.html,
+    replyTo: replyTo || undefined,
+    fromName: festivalName,
+  });
+}
+
+async function sendOne(row, senders) {
+  if (!senders.has(row.event_id)) senders.set(row.event_id, await festivalSender(row.event_id));
+  const { festivalName } = senders.get(row.event_id);
+  let result;
+  try {
+    result = await deliver({ to: row.email, subject: row.subject, body: row.body_text, name: row.name, festivalName, replyTo: row.reply_to });
+  } catch (err) {
+    result = { sent: false, reason: 'Could not prepare the email.' };
+    console.error('[Comms] Failed to prepare email', row.id, err.message);
+  }
+  await query(
+    `UPDATE comms_recipients SET status = ?, error = ?, smtp_message_id = ?, sent_at = IF(? = 'sent', NOW(), NULL) WHERE id = ?`,
+    [result.sent ? 'sent' : 'failed', result.sent ? null : String(result.reason || 'Not sent.').slice(0, 255),
+      result.messageId ? String(result.messageId).slice(0, 255) : null, result.sent ? 'sent' : 'failed', row.id]
+  );
+}
+
+/** Send every queued email, one at a time at the configured rate. Safe to call often: one loop per process. */
+async function kick() {
+  if (running) return;
+  running = true;
+  const gapMs = 1000 / env.comms.sendRatePerSec;
+  const senders = new Map(); // event_id -> festival name, for this run
+  try {
+    for (;;) {
+      const row = await claimNext();
+      if (!row) break;
+      const t0 = Date.now();
+      await sendOne(row, senders);
+      await finishMessage(row.message_id);
+      const wait = gapMs - (Date.now() - t0);
+      if (wait > 0) await sleep(wait);
+    }
+  } catch (err) {
+    console.error('[Comms] Sender stopped:', err.message);
+  } finally {
+    running = false;
+  }
+}
+
+/** Rows left in "sending" by a restart → failed (never re-sent); then close any finished messages. */
+async function sweep() {
+  try {
+    const stuck = await query(
+      `SELECT DISTINCT message_id FROM comms_recipients WHERE status = 'sending' AND claimed_at < NOW() - INTERVAL ${STUCK_MINUTES} MINUTE`
+    );
+    if (stuck.length) {
+      await query(
+        `UPDATE comms_recipients SET status = 'failed', error = ? WHERE status = 'sending' AND claimed_at < NOW() - INTERVAL ${STUCK_MINUTES} MINUTE`,
+        [INTERRUPTED]
+      );
+    }
+    const open = await query(`SELECT id FROM comms_messages WHERE status = 'sending'`);
+    for (const m of open) await finishMessage(m.id);
+  } catch (err) {
+    console.error('[Comms] Sweep failed:', err.message);
+  }
+}
+
+/** Start the sender: picks up queued emails now and every 30 seconds (app.js, after the server starts). */
+function startCommsSender() {
+  if (started) return;
+  started = true;
+  const tick = () => sweep().then(kick);
+  tick();
+  setInterval(tick, SWEEP_MS).unref();
+  console.log(`[Comms] Sender started (${env.comms.sendRatePerSec}/s${env.comms.redirectAllTo ? ', redirecting every email to the test inbox' : ''}).`);
+}
+
+module.exports = { startCommsSender, kick, deliver };

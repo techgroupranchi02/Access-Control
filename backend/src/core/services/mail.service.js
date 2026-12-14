@@ -31,16 +31,17 @@ function getTransporter() {
 }
 
 /**
- * @param {{ to: string, subject: string, html: string, text?: string, replyTo?: string, attachments?: Array }} message
+ * @param {{ to: string, subject: string, html: string, text?: string, replyTo?: string, attachments?: Array, fromName?: string }} message
  *        attachments: nodemailer attachments, e.g. inline images { filename, content, cid }
+ *        fromName: display name for this email (e.g. the festival's name); the address is always MAIL_FROM_ADDRESS
  * @returns {Promise<{ sent: boolean, to: string, reason?: string, messageId?: string }>}
  */
-async function sendMail({ to, subject, html, text, replyTo, attachments }) {
+async function sendMail({ to, subject, html, text, replyTo, attachments, fromName }) {
   if (!to) return { sent: false, to: '', reason: 'No email address.' };
   if (!isMailConfigured()) return { sent: false, to, reason: "Email isn't set up on the server." };
   try {
     const info = await getTransporter().sendMail({
-      from: { name: env.mail.fromName, address: env.mail.fromAddress },
+      from: { name: String(fromName || env.mail.fromName).replace(/[\r\n"<>]+/g, ' ').trim() || env.mail.fromName, address: env.mail.fromAddress },
       to,
       subject,
       html,
