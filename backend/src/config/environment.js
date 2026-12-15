@@ -12,6 +12,12 @@ const path = require('path');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+/** A whole number from .env, 0 or more; unset or not a number gives the default. */
+function intSetting(key, fallback) {
+  const n = parseInt(process.env[key], 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 /**
  * Resolves a secret value using a multi-tiered fallback strategy.
  * 1. Environment variable
@@ -114,10 +120,19 @@ const env = {
 
   // Communications email (docs/adr/0012-communications-email.md)
   comms: {
-    // Emails sent per second by the background sender (commsSend.service.js); keep under the mail account's rate
-    sendRatePerSec: Math.min(Math.max(parseFloat(process.env.COMMS_SEND_RATE_PER_SEC) || 5, 0.2), 50),
-    // Most recipients one email can have
-    maxRecipientsPerMessage: Math.max(parseInt(process.env.COMMS_MAX_RECIPIENTS_PER_MESSAGE, 10) || 2000, 1),
+    // The mail account (Amazon SES) is shared with the Freecomers site, so Communications keeps to half of its limits
+    // (ADR 0012 Amendment 2). The defaults are half of the SES sandbox limits (1/s, 200 a day); raise them to half of
+    // the account's real limits once SES production access is granted.
+    // Emails sent per second by the background sender (commsSend.service.js)
+    sendRatePerSec: Math.min(Math.max(parseFloat(process.env.COMMS_SEND_RATE_PER_SEC) || 0.5, 0.2), 50),
+    // Emails all festivals together may queue in a rolling 24 hours; 0 = no cap
+    dailyLimitTotal: intSetting('COMMS_DAILY_LIMIT_TOTAL', 100),
+    // Emails one festival may queue in a rolling 24 hours; 0 = no cap (default: the total cap)
+    dailyLimitPerEvent: intSetting('COMMS_DAILY_LIMIT_PER_EVENT', intSetting('COMMS_DAILY_LIMIT_TOTAL', 100)),
+    // Addresses not linked to the festival one festival may email in a rolling 24 hours; 0 = no cap
+    unlinkedDailyLimit: intSetting('COMMS_UNLINKED_DAILY_LIMIT', 100),
+    // Most recipients one email can have (owner decision 14 Dec 2026: 100 by default)
+    maxRecipientsPerMessage: Math.max(parseInt(process.env.COMMS_MAX_RECIPIENTS_PER_MESSAGE, 10) || 100, 1),
     // Dev and staging: every email goes to this inbox instead (the real address goes in the subject), because their
     // databases hold copies of real people. Leave unset only in production.
     redirectAllTo: (process.env.COMMS_REDIRECT_ALL_TO || '').trim().toLowerCase()

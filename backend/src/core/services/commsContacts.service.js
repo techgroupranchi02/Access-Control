@@ -155,6 +155,9 @@ async function groupCounts(eventId) {
   return GROUPS.map((g) => ({ ...g, count: counts[g.key] }));
 }
 
+/** roles text stored for a typed address with no link to the festival (counted by the unlinked daily limit) */
+const NOT_LINKED = 'Not linked to this festival';
+
 /** Who each address is at this festival (linked: false for addresses with no link). */
 async function lookupEmails(eventId, emails) {
   const contacts = await loadContacts(eventId);
@@ -183,9 +186,9 @@ async function resolveRecipients(eventId, { groups = [], emails = [] }) {
     if (!isEmail(email)) { invalid.push(String(raw || '').trim()); continue; }
     if (out.has(email)) continue;
     const c = contacts.get(email);
-    out.set(email, { email, name: c?.name || '', roles: c ? c.roles.join(' | ') : 'Not linked to this festival' });
+    out.set(email, { email, name: c?.name || '', roles: c ? c.roles.join(' | ') : NOT_LINKED });
   }
   return { recipients: [...out.values()], invalid };
 }
 
-module.exports = { GROUPS, GROUP_KEYS, isEmail, normEmail, searchContacts, groupCounts, lookupEmails, resolveRecipients, loadContacts };
+module.exports = { GROUPS, GROUP_KEYS, NOT_LINKED, isEmail, normEmail, searchContacts, groupCounts, lookupEmails, resolveRecipients, loadContacts };

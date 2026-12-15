@@ -46,6 +46,7 @@ export default function ComposeEmailTab({ onSent }) {
   const [body, setBody] = useState('');
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(''); // '', 'test', 'send', 'preview', 'paste'
+  const [unlinkedCap, setUnlinkedCap] = useState(null); // { limit, remaining }: addresses not linked to the festival, per day
   const searchWrap = useRef(null);
 
   useEffect(() => {
@@ -100,6 +101,7 @@ export default function ComposeEmailTab({ onSent }) {
     try {
       const r = await api.post('/comms/contacts/lookup', { emails: list });
       const res = r.data.results || [];
+      if (r.data.unlinked_limit) setUnlinkedCap({ limit: r.data.unlinked_limit, remaining: r.data.unlinked_remaining ?? 0 });
       const good = res.filter((x) => x.valid);
       setInvalid(res.filter((x) => !x.valid).map((x) => x.email));
       setPeople((cur) => {
@@ -191,6 +193,7 @@ export default function ComposeEmailTab({ onSent }) {
   };
 
   const shownPeople = showAll ? people : people.slice(0, SHOW_CHIPS);
+  const unlinkedCount = people.filter((p) => !p.linked && !p.unsubscribed).length;
 
   return (
     <div className="fc-comms-posts">
@@ -273,6 +276,10 @@ export default function ComposeEmailTab({ onSent }) {
             )}
           </ul>
         )}
+
+        {unlinkedCap && unlinkedCount > 0 && (unlinkedCount > unlinkedCap.remaining
+          ? <p className="fc-mail-invalid" role="alert"><WarningIcon size={14} /> {fmt(unlinkedCount)} {unlinkedCount === 1 ? "address isn't" : "addresses aren't"} linked to this festival, but only {fmt(unlinkedCap.remaining)} more can be emailed in the next 24 hours (at most {fmt(unlinkedCap.limit)} a day). Remove some, or send to them later.</p>
+          : <p className="fc-mail-hint">{fmt(unlinkedCount)} not linked to this festival. Up to {fmt(unlinkedCap.limit)} such addresses can be emailed a day; {fmt(unlinkedCap.remaining)} left in the next 24 hours.</p>)}
 
         <p className="fc-comms-target">
           <MailIcon size={14} />

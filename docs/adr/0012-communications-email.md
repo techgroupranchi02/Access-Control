@@ -8,7 +8,7 @@
 ## Context
 - The Communications page showed "Coming soon" to every festival except the test festival, which sees demo tabs (ADR 0011 Amendment 2).
 - Festivals need to email people at once: delegates, filmmakers, jury and team, and also addresses that aren't linked to the festival. Staff must be able to search those people and see who each one is.
-- The owner fixed Phase 1 at 3 days (2 build, 1 test and deploy), later 4 days with 1 day of documentation. Rich text, a daily limit, sub-groups and "Retry failed" are Phase 2; unsubscribe is in Phase 1 (Amendment 1).
+- The owner fixed Phase 1 at 3 days (2 build, 1 test and deploy), later 5 days: documentation, backend, frontend, testing and deployment, and 1 day of buffer. Rich text, templates, drafts, sub-groups and "Retry failed" are Phase 2; unsubscribe (Amendment 1) and daily sending caps (Amendment 2) are in Phase 1.
 
 ## Decision
 1. **One copy per person.** Every recipient gets their own email (never To/CC/BCC lists), so addresses stay private and `{{name}}` works.
@@ -26,7 +26,7 @@
 5. **A double click sends once.** The browser sends a `client_token` per send; `(event_id, client_token)` is unique and a repeat returns the first email. `dry_run: true` only counts the people (for the confirmation).
 6. **Safety.**
    - `comms:publish` sends (festival Admin by default; custom groups can be given it); `comms:view` sees contacts and history. Both exist in `sync_specs_to_database.js`.
-   - `COMMS_MAX_RECIPIENTS_PER_MESSAGE` (default 2,000) caps one email.
+   - `COMMS_MAX_RECIPIENTS_PER_MESSAGE` (default 100 since Amendment 2, was 2,000) caps one email.
    - `COMMS_REDIRECT_ALL_TO`: on dev and staging every email goes to that inbox, with the real address in the subject, because their databases hold copies of real people. Never set in production.
 7. **Page.** `/chat` shows New email (`comms:publish`) and Sent (`comms:view`) to every festival with the `comms` module; demo festivals also get the demo tabs; festivals with neither see "Coming soon" (`ChatPage.jsx`, no longer wrapped in `DemoPagesGate` in `App.jsx`).
 
@@ -39,8 +39,7 @@
 
 ## Consequences
 - Unsubscribe was first left for Phase 2; the owner moved it into Phase 1 on 14 Dec 2026 (Amendment 1).
-- Speed: each email opens its own SMTP connection (about 15 a second in a local test); the default rate of 5 a second sends 1,300 emails in about 4–5 minutes.
-- Check the SES account's sending quota before the first large send.
+- Speed: each email opens its own SMTP connection (about 15 a second in a local test). The rate and daily caps are set from the SES account's limits (Amendment 2); at 5 a second, 1,300 emails take about 4–5 minutes.
 
 ## Amendment 1 (2026-12-14): unsubscribe in Phase 1
 - **Why:** the owner moved unsubscribe into Phase 1 (estimate now 4 days: 2 build, 1 test and deploy, 1 documentation). Bulk email without it risks spam complaints, which Amazon SES watches.
@@ -50,3 +49,17 @@
 - **Sending.** `POST /api/comms/messages` leaves unsubscribed people out (dry run returns `unsubscribed_count`; refused if everyone picked has unsubscribed) and stores them as `comms_recipients.status = 'skipped'`; the sender skips anyone who unsubscribes after the email was queued. Search and lookup return `unsubscribed: true`; New email shows them crossed out; Sent shows "Unsubscribed" with its own filter and `skipped_count`.
 - **Verified:** 22 checks on the dev DB (signed and forged links, confirm page, page and one-click unsubscribe, per festival, subscribe again, dry run and send leave them out, late unsubscribe skipped, headers and footer link).
 
+## Amendment 2 (2026-12-15): daily caps, unlinked-address limit, who sees the page
+- **Why:** owner review of the plan doc (14 Dec). The Amazon SES account is shared with the Freecomers site (registrations, OTPs, receipts): if Communications used up its quota, or SES paused the account for bounces (10%+) or complaints (0.5%+), every Freecomers email would stop. The owner set Communications to at most **half** of the SES limits, and at most 100 unlinked addresses per festival a day. SES is still in the sandbox (200 a day, 1 a second, verified recipients only).
+- **Settings** (`environment.js` › `comms`; 0 = no cap). Defaults are half of the sandbox limits; raise them to half of the real limits once SES production access is granted:
+  - `COMMS_SEND_RATE_PER_SEC`: default now 0.5 (was 5).
+  - `COMMS_DAILY_LIMIT_TOTAL` (default 100): emails all festivals together may queue in a rolling 24 hours.
+  - `COMMS_DAILY_LIMIT_PER_EVENT` (default = the total cap): per festival.
+  - `COMMS_UNLINKED_DAILY_LIMIT` (default 100): addresses not linked to the festival, per festival, rolling 24 hours.
+- **Counting:** `comms_recipients` rows of emails created in the last 24 hours, except `skipped` (unsubscribed, never sent); failed rows count, because SES may have seen them. Unlinked rows are those whose `roles` is `NOT_LINKED` (`commsContacts.service.js`). No new table or migration.
+- **Checked in `send`, dry run included,** before anything is queued: 400 with `code: 'daily_limit'` and how many can still be sent. The real send counts again under a MySQL named lock (`GET_LOCK('comms_daily_limit')`), so two sends at once can't both fit under a cap. `POST /contacts/lookup` returns `unlinked_limit` and `unlinked_remaining`; New email warns before Send when the unlinked addresses are over what is left.
+- **Who sees Communications:** the festival context treats `chat` and `comms` as one module, and the menu showed for `chat:view`, which Jury and Volunteer have, so they opened a "Coming soon" page. Now `canOpenCommunications()` (`utils/routePermissions.js`, used by `Sidebar.jsx` and `checkRouteAccess`): the `comms` module itself is on (`isModuleEnabled('comms', true)`, no alias) and the user has `comms:view` or `comms:publish`, or the festival shows the demo pages and the user has `chat:view`.
+- **At most 100 recipients per email by default** (`COMMS_MAX_RECIPIENTS_PER_MESSAGE`, was 2,000): the owner's answer to the open question on the recipient limit. Larger festivals send in several emails, or raise the setting.
+- **`comms:templates` removed** from the spec until saved templates are built (Phase 2); nothing used it. The spec sync deletes it and its grants on the next migrate. Admin keeps View and Publish.
+- **Also before go-live (owner):** freecomers.com has two SPF and two DMARC records (both invalid as duplicates; merge into one each); confirm Easy DKIM in SES, turn on SES account-level suppression, set up Google Postmaster Tools; request SES production access.
+- **Verified:** 16 checks on the dev DB (total and festival caps, dry run, 1 left, two parallel sends with room for one, unlinked limit in lookup and send, linked people not limited, 0 = no cap); the 21 and 19 + 3 earlier checks rerun; 9 checks of the menu rule (Admin, Jury on normal and demo festivals, Chat-only festival).

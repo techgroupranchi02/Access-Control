@@ -21,6 +21,7 @@ import { useFestivalConfig } from '../hooks/useFestivalConfig';
 import { usePermissions } from '../hooks/usePermissions';
 import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
+import { canOpenCommunications } from '../utils/routePermissions';
 import {
   DashboardIcon,
   InsightsIcon,
@@ -80,7 +81,8 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
     festivals,
     selectFestival,
     currentUserGroup,
-    openFestivalModal
+    openFestivalModal,
+    demo
   } = useFestivalConfig();
   const { can, canAny } = usePermissions();
   const { theme, toggleTheme, isDark } = useTheme();
@@ -208,7 +210,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }) {
 
   const canAccessSponsors = isModuleEnabled('sponsors') && (isAdminUser || canAny(['sponsors.view', 'sponsors:view', 'sponsors.manage', 'sponsors:manage']));
 
-  const canAccessComms = (isModuleEnabled('comms') || isModuleEnabled('chat')) && (isAdminUser || canAny(['chat.view', 'chat:view', 'comms.view', 'comms:view']));
+  const canAccessComms = canOpenCommunications({ isModuleEnabled, canAccess: (k) => isAdminUser || can(k), demoPages: Boolean(demo?.pages) });
 
   const canAccessGuests = isModuleEnabled('guests') && (isAdminUser || canAny(['guest.view', 'guest:view', 'guests.view', 'guests:view', 'hospitality.view', 'hospitality:view']));
 

@@ -39,6 +39,47 @@ function readDraft(body) {
 
 const asList = (v) => (Array.isArray(v) ? v : []).map((x) => String(x ?? '')).filter((x) => x.trim()).slice(0, MAX_LOOKUP);
 
+const n = (v) => Number(v || 0).toLocaleString('en-IN');
+
+/**
+ * Emails queued in the last 24 hours (ADR 0012 Amendment 2): all festivals, this festival, and this festival's
+ * addresses not linked to it. Unsubscribed people (skipped) are never sent, so they don't count.
+ * run(sql, params) returns the rows (query(), or a transaction's connection).
+ */
+async function usedToday(run, eventId) {
+  const rows = await run(
+    `SELECT COUNT(*) AS total, COALESCE(SUM(m.event_id = ?), 0) AS festival, COALESCE(SUM(m.event_id = ? AND r.roles = ?), 0) AS unlinked
+       FROM comms_recipients r JOIN comms_messages m ON m.id = r.message_id
+      WHERE m.created_at >= NOW() - INTERVAL 1 DAY AND r.status <> 'skipped'`,
+    [eventId, eventId, contacts.NOT_LINKED]
+  );
+  const u = rows[0] || {};
+  return { total: Number(u.total || 0), festival: Number(u.festival || 0), unlinked: Number(u.unlinked || 0) };
+}
+
+/** How many more addresses not linked to the festival it may email today; null when there is no cap. */
+function unlinkedLeft(used) {
+  const cap = env.comms.unlinkedDailyLimit;
+  return cap ? Math.max(cap - used.unlinked, 0) : null;
+}
+
+/** The error to show when sending to these people would go over a daily cap, else null. */
+function overCap(used, people) {
+  const { dailyLimitTotal: total, dailyLimitPerEvent: festival, unlinkedDailyLimit: unlinked } = env.comms;
+  const count = people.length;
+  const unlinkedCount = people.filter((r) => r.roles === contacts.NOT_LINKED).length;
+  if (festival && used.festival + count > festival) {
+    return `This festival can send at most ${n(festival)} emails a day. ${n(Math.max(festival - used.festival, 0))} can still be sent in the next 24 hours; this email has ${n(count)}.`;
+  }
+  if (total && used.total + count > total) {
+    return `Communications can send at most ${n(total)} emails a day across all festivals, to keep the shared mail account safe. ${n(Math.max(total - used.total, 0))} can still be sent in the next 24 hours; this email has ${n(count)}.`;
+  }
+  if (unlinked && unlinkedCount && used.unlinked + unlinkedCount > unlinked) {
+    return `At most ${n(unlinked)} addresses not linked to this festival can be emailed a day. ${n(unlinkedLeft(used))} can still be added in the next 24 hours; this email has ${n(unlinkedCount)}.`;
+  }
+  return null;
+}
+
 async function searchContacts(req, res) {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
@@ -67,7 +108,13 @@ async function lookup(req, res) {
     const eventId = getEventId(req);
     const results = await contacts.lookupEmails(eventId, asList(req.body?.emails));
     const off = await unsub.suppressedSet(eventId, results.filter((r) => r.valid).map((r) => r.email));
-    res.json({ results: results.map((r) => (r.valid ? { ...r, unsubscribed: off.has(r.email) } : r)) });
+    // How many more unlinked addresses the festival may email today, so New email can warn before Send
+    const used = await usedToday(query, eventId);
+    res.json({
+      results: results.map((r) => (r.valid ? { ...r, unsubscribed: off.has(r.email) } : r)),
+      unlinked_limit: env.comms.unlinkedDailyLimit || null,
+      unlinked_remaining: unlinkedLeft(used),
+    });
   } catch (err) {
     console.error('[Comms] lookup:', err.message);
     res.status(500).json({ error: 'Could not check the addresses.' });
@@ -123,6 +170,7 @@ async function send(req, res) {
   const clientToken = String(req.body?.client_token || '').trim().slice(0, 64) || null;
 
   let conn;
+  let locked = false;
   try {
     // A repeated request (double click, retry after a timeout) returns the email already sent
     if (clientToken) {
@@ -141,11 +189,20 @@ async function send(req, res) {
     if (sendable.length > max) {
       return res.status(400).json({ error: `One email can go to at most ${max.toLocaleString('en-IN')} people; this one has ${sendable.length.toLocaleString('en-IN')}. Split it into smaller groups.` });
     }
+    // Daily caps (ADR 0012 Amendment 2); checked again under the lock below
+    const capError = overCap(await usedToday(query, eventId), sendable);
+    if (capError) return res.status(400).json({ error: capError, code: 'daily_limit' });
     // dry_run: only count the people (for the confirmation), queue nothing
     if (req.body?.dry_run === true) return res.json({ recipient_count: sendable.length, unsubscribed_count: off.size, dry_run: true });
 
     const replyTo = await replyToFor(req, eventId);
     conn = await getConnection();
+    // One send at a time counts and queues, so two sends can't both fit under a cap
+    const [[lock]] = await conn.query("SELECT GET_LOCK('comms_daily_limit', 10) AS ok");
+    if (!lock || lock.ok !== 1) return res.status(503).json({ error: 'Another email is being queued. Try again in a moment.' });
+    locked = true;
+    const capNow = overCap(await usedToday(async (sql, params) => (await conn.execute(sql, params))[0], eventId), sendable);
+    if (capNow) return res.status(400).json({ error: capNow, code: 'daily_limit' });
     await conn.beginTransaction();
     const [ins] = await conn.execute(
       `INSERT INTO comms_messages (event_id, subject, body_text, reply_to, groups_json, status, recipient_count, client_token, sent_by_user_id, sent_by_admin_id)
@@ -174,6 +231,7 @@ async function send(req, res) {
     console.error('[Comms] send:', err.message);
     res.status(500).json({ error: 'Could not send the email.' });
   } finally {
+    if (conn && locked) await conn.query("SELECT RELEASE_LOCK('comms_daily_limit')").catch(() => {});
     if (conn) conn.release();
   }
 }

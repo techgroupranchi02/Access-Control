@@ -215,11 +215,11 @@ const MODULES_SPECS = [
     ],
     permissions: [
       { key: 'comms:view', label: 'View Comms', description: 'Read dispatch history and email logs.' },
-      { key: 'comms:publish', label: 'Publish Comms', description: 'Dispatch bulk announcements and press releases.' },
-      { key: 'comms:templates', label: 'Manage Templates', description: 'Create and edit reusable email templates.' }
+      { key: 'comms:publish', label: 'Publish Comms', description: 'Dispatch bulk announcements and press releases.' }
+      // comms:templates comes back with saved templates in Phase 2 (ADR 0012 Amendment 2)
     ],
     groupAccess: {
-      admin: ['comms:view', 'comms:publish', 'comms:templates'],
+      admin: ['comms:view', 'comms:publish'],
       jury: [],
       volunteer: []
     }
