@@ -10,6 +10,8 @@
  * Rate: COMMS_SEND_RATE_PER_SEC. Dev and staging: COMMS_REDIRECT_ALL_TO sends every email to one test inbox.
  * Unsubscribe (ADR 0012 Amendment 1): a person who unsubscribed after the email was queued is skipped, not sent; each
  * copy carries its own unsubscribe link plus List-Unsubscribe / List-Unsubscribe-Post headers (one click in mail apps).
+ * Formatted messages and attachments (ADR 0012 Amendment 3): body_html is used when set, and every copy carries the
+ * email's attachments (commsAttachments.service.js).
  */
 
 const { query } = require('../../config/database');
@@ -17,8 +19,10 @@ const env = require('../../config/environment');
 const { sendMail } = require('./mail.service');
 const { renderEmail, festivalSender } = require('./commsEmail');
 const unsub = require('./commsUnsubscribe.service');
+const files = require('./commsAttachments.service');
 
 const SWEEP_MS = 30 * 1000;
+const CLEANUP_EVERY = 120; // sweeps (about an hour) between removals of unsent attachment uploads
 const STUCK_MINUTES = 5;
 const INTERRUPTED = 'The server restarted while this email was being sent, so it may not have gone out.';
 const UNSUBSCRIBED = "Unsubscribed from this festival's emails.";
@@ -35,7 +39,7 @@ async function claimNext() {
   );
   if (!res.affectedRows) return null;
   const rows = await query(
-    `SELECT r.id, r.message_id, r.email, r.name, m.event_id, m.subject, m.body_text, m.reply_to
+    `SELECT r.id, r.message_id, r.email, r.name, m.event_id, m.subject, m.body_text, m.body_html, m.reply_to
      FROM comms_recipients r JOIN comms_messages m ON m.id = r.message_id
      WHERE r.id = ?`, [res.insertId]
   );
@@ -55,9 +59,9 @@ async function finishMessage(messageId) {
 }
 
 /** Send one email now (also used for "Send a test to me"). */
-async function deliver({ to, subject, body, name, festivalName, replyTo, eventId }) {
+async function deliver({ to, subject, body, bodyHtml, attachments, name, festivalName, replyTo, eventId }) {
   const unsubscribeUrl = eventId ? unsub.unsubscribeUrl(eventId, to) : null;
-  const mail = renderEmail({ subject, body, name, festivalName, unsubscribeUrl });
+  const mail = renderEmail({ subject, body, bodyHtml, name, festivalName, unsubscribeUrl });
   const redirect = env.comms.redirectAllTo;
   return sendMail({
     to: redirect || to,
@@ -66,6 +70,7 @@ async function deliver({ to, subject, body, name, festivalName, replyTo, eventId
     html: mail.html,
     replyTo: replyTo || undefined,
     fromName: festivalName,
+    attachments: attachments && attachments.length ? attachments : undefined,
     // RFC 8058 one-click unsubscribe: mail apps POST to the link
     headers: unsubscribeUrl ? { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined,
   });
@@ -80,7 +85,10 @@ async function sendOne(row, senders) {
   }
   let result;
   try {
-    result = await deliver({ to: row.email, subject: row.subject, body: row.body_text, name: row.name, festivalName, replyTo: row.reply_to, eventId: row.event_id });
+    result = await deliver({
+      to: row.email, subject: row.subject, body: row.body_text, bodyHtml: row.body_html, attachments: await files.filesForMessage(row.message_id),
+      name: row.name, festivalName, replyTo: row.reply_to, eventId: row.event_id,
+    });
   } catch (err) {
     result = { sent: false, reason: 'Could not prepare the email.' };
     console.error('[Comms] Failed to prepare email', row.id, err.message);
@@ -138,7 +146,10 @@ async function sweep() {
 function startCommsSender() {
   if (started) return;
   started = true;
-  const tick = () => sweep().then(kick);
+  let sweeps = 0;
+  const tick = () => sweep()
+    .then(() => (sweeps++ % CLEANUP_EVERY === 0 ? files.cleanUp().catch((err) => console.error('[Comms] Attachment clean-up failed:', err.message)) : null))
+    .then(kick);
   tick();
   setInterval(tick, SWEEP_MS).unref();
   console.log(`[Comms] Sender started (${env.comms.sendRatePerSec}/s${env.comms.redirectAllTo ? ', redirecting every email to the test inbox' : ''}).`);

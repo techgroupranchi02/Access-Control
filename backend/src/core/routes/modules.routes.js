@@ -91,6 +91,13 @@ commsRouter.post('/messages/test', requirePermission('comms:publish'), commsCont
 commsRouter.post('/messages', requirePermission('comms:publish'), commsController.send);
 commsRouter.get('/messages', requirePermission('comms:view'), commsController.listMessages);
 commsRouter.get('/messages/:id', requirePermission('comms:view'), commsController.getMessage);
+commsRouter.get('/templates', requirePermission('comms:publish'), commsController.listTemplates);
+commsRouter.post('/templates', requirePermission('comms:publish'), commsController.saveTemplate);
+commsRouter.delete('/templates/:id', requirePermission('comms:publish'), commsController.deleteTemplate);
+commsRouter.get('/attachments/limits', requirePermission('comms:publish'), commsController.attachmentLimits);
+commsRouter.post('/attachments', requirePermission('comms:publish'), commsController.startAttachment);
+commsRouter.post('/attachments/:id/chunk', requirePermission('comms:publish'), commsController.attachmentChunk);
+commsRouter.delete('/attachments/:id', requirePermission('comms:publish'), commsController.deleteAttachment);
 
 // Public unsubscribe page (no sign-in; the token is signed). ADR 0012 Amendment 1
 const commsPublicRouter = express.Router();

@@ -8,7 +8,14 @@
  *   POST /messages/test         send one copy to the signed-in user (comms:publish)
  *   POST /messages              send to groups and addresses; dry_run: true only counts the people (comms:publish)
  *   GET  /messages              sent emails with their counts (comms:view)
- *   GET  /messages/:id          one email and every recipient's status (comms:view)
+ *   GET  /messages/:id          one email, its attachments and every recipient's status (comms:view)
+ *   GET  /templates             the festival's saved templates (comms:publish; ADR 0012 Amendment 3)
+ *   POST /templates             save a template; a name already used replaces that template (comms:publish)
+ *   DELETE /templates/:id       delete a template (comms:publish)
+ *   GET  /attachments/limits    attachment limits for the screen (comms:publish)
+ *   POST /attachments           start an upload { file_name, size } (comms:publish)
+ *   POST /attachments/:id/chunk add the next piece { offset, data (base64) }; pieces stay under the proxy's 1 MB
+ *   DELETE /attachments/:id     remove an upload that wasn't sent (comms:publish)
  * Public (no sign-in; ADR 0012 Amendment 1), mounted at /api/public/comms:
  *   GET  /unsubscribe/:token    page asking to confirm
  *   POST /unsubscribe/:token    unsubscribe (the page's button, or one click from a mail app, RFC 8058)
@@ -23,19 +30,34 @@ const contacts = require('../services/commsContacts.service');
 const { renderEmail, festivalSender, MAX_SUBJECT, MAX_BODY } = require('../services/commsEmail');
 const sender = require('../services/commsSend.service');
 const unsub = require('../services/commsUnsubscribe.service');
+const rich = require('../services/commsRichText.service');
+const files = require('../services/commsAttachments.service');
 
 const MAX_LOOKUP = 5000;
 
-/** Subject and message from the body, or an error message. */
+/**
+ * Subject and message from the body, or an error message. A formatted message (body_html, from the editor) is
+ * cleaned here and its plain-text copy kept as text; otherwise body is a plain-text message.
+ */
 function readDraft(body) {
   const subject = String(body?.subject || '').replace(/[\r\n]+/g, ' ').trim();
-  const text = String(body?.body || '').replace(/\r\n?/g, '\n').trim();
   if (!subject) return { error: 'Add a subject.' };
   if (subject.length > MAX_SUBJECT) return { error: `Keep the subject under ${MAX_SUBJECT} characters.` };
+  if (typeof body?.body_html === 'string') {
+    if (body.body_html.length > rich.MAX_HTML) return { error: 'The message is too long.' };
+    const html = rich.cleanHtml(body.body_html);
+    if (rich.isEmpty(html)) return { error: 'Write a message.' };
+    const text = rich.htmlToText(html);
+    if (text.length > MAX_BODY) return { error: `Keep the message under ${MAX_BODY.toLocaleString('en-IN')} characters.` };
+    return { subject, text, html };
+  }
+  const text = String(body?.body || '').replace(/\r\n?/g, '\n').trim();
   if (!text) return { error: 'Write a message.' };
   if (text.length > MAX_BODY) return { error: `Keep the message under ${MAX_BODY.toLocaleString('en-IN')} characters.` };
-  return { subject, text };
+  return { subject, text, html: null };
 }
+
+const actorOf = (req) => ({ userId: actorUserId(req), adminId: actorAdminId(req) });
 
 const asList = (v) => (Array.isArray(v) ? v : []).map((x) => String(x ?? '')).filter((x) => x.trim()).slice(0, MAX_LOOKUP);
 
@@ -125,8 +147,9 @@ async function preview(req, res) {
   try {
     const subject = String(req.body?.subject || '');
     const body = String(req.body?.body || '').slice(0, MAX_BODY);
+    const bodyHtml = typeof req.body?.body_html === 'string' ? req.body.body_html.slice(0, rich.MAX_HTML) : null;
     const { festivalName } = await festivalSender(getEventId(req));
-    const mail = renderEmail({ subject, body, name: String(req.body?.name || '').trim(), festivalName });
+    const mail = renderEmail({ subject, body, bodyHtml, name: String(req.body?.name || '').trim(), festivalName });
     res.json({ subject: mail.subject, html: mail.html, from_name: festivalName });
   } catch (err) {
     console.error('[Comms] preview:', err.message);
@@ -149,13 +172,16 @@ async function sendTest(req, res) {
     if (draft.error) return res.status(400).json({ error: draft.error });
     const to = contacts.normEmail(req.user?.email);
     if (!contacts.isEmail(to)) return res.status(400).json({ error: 'Your account has no email address to send the test to.' });
+    const picked = await files.checkIds(eventId, actorOf(req), req.body?.attachment_ids);
     const { festivalName } = await festivalSender(eventId);
     const result = await sender.deliver({
-      to, subject: `[Test] ${draft.subject}`, body: draft.text, name: req.user?.name || '', festivalName, replyTo: await replyToFor(req, eventId), eventId,
+      to, subject: `[Test] ${draft.subject}`, body: draft.text, bodyHtml: draft.html, attachments: await files.filesByIds(eventId, picked.map((a) => a.id)),
+      name: req.user?.name || '', festivalName, replyTo: await replyToFor(req, eventId), eventId,
     });
     if (!result.sent) return res.status(502).json({ error: result.reason || 'The test email was not sent.' });
     res.json({ sent: true, to: env.comms.redirectAllTo || to, redirected: Boolean(env.comms.redirectAllTo) });
   } catch (err) {
+    if (err instanceof files.AttachmentError) return res.status(err.status).json({ error: err.message });
     console.error('[Comms] sendTest:', err.message);
     res.status(500).json({ error: 'Could not send the test email.' });
   }
@@ -192,6 +218,9 @@ async function send(req, res) {
     // Daily caps (ADR 0012 Amendment 2); checked again under the lock below
     const capError = overCap(await usedToday(query, eventId), sendable);
     if (capError) return res.status(400).json({ error: capError, code: 'daily_limit' });
+    // Attachments (ADR 0012 Amendment 3): finished uploads of this person, within the limits
+    const attachmentIds = req.body?.attachment_ids;
+    await files.checkIds(eventId, actorOf(req), attachmentIds);
     // dry_run: only count the people (for the confirmation), queue nothing
     if (req.body?.dry_run === true) return res.json({ recipient_count: sendable.length, unsubscribed_count: off.size, dry_run: true });
 
@@ -205,11 +234,14 @@ async function send(req, res) {
     if (capNow) return res.status(400).json({ error: capNow, code: 'daily_limit' });
     await conn.beginTransaction();
     const [ins] = await conn.execute(
-      `INSERT INTO comms_messages (event_id, subject, body_text, reply_to, groups_json, status, recipient_count, client_token, sent_by_user_id, sent_by_admin_id)
-       VALUES (?, ?, ?, ?, ?, 'sending', ?, ?, ?, ?)`,
-      [eventId, draft.subject, draft.text, replyTo, JSON.stringify(groups), sendable.length, clientToken, actorUserId(req), actorAdminId(req)]
+      `INSERT INTO comms_messages (event_id, subject, body_text, body_html, reply_to, groups_json, status, recipient_count, client_token, sent_by_user_id, sent_by_admin_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'sending', ?, ?, ?, ?)`,
+      [eventId, draft.subject, draft.text, draft.html, replyTo, JSON.stringify(groups), sendable.length, clientToken, actorUserId(req), actorAdminId(req)]
     );
     const messageId = ins.insertId;
+    // Checked again with the rows locked, then linked to this email
+    const attached = await files.checkIds(eventId, actorOf(req), attachmentIds, conn);
+    await files.claimForMessage(conn, eventId, attached.map((a) => a.id), messageId);
     for (let i = 0; i < recipients.length; i += 500) {
       const chunk = recipients.slice(i, i + 500);
       await conn.query(
@@ -228,6 +260,7 @@ async function send(req, res) {
       const prior = await query('SELECT id, recipient_count FROM comms_messages WHERE event_id = ? AND client_token = ? LIMIT 1', [eventId, clientToken]);
       if (prior.length) return res.json({ id: prior[0].id, recipient_count: prior[0].recipient_count, repeated: true });
     }
+    if (err instanceof files.AttachmentError) return res.status(err.status).json({ error: err.message });
     console.error('[Comms] send:', err.message);
     res.status(500).json({ error: 'Could not send the email.' });
   } finally {
@@ -262,6 +295,7 @@ function shapeMessage(m) {
     sent_by: m.sent_by || '',
     created_at: m.created_at,
     finished_at: m.finished_at,
+    attachment_count: Number(m.attachment_count) || 0,
   };
 }
 
@@ -269,7 +303,8 @@ async function listMessages(req, res) {
   try {
     const eventId = getEventId(req);
     const rows = await query(
-      `SELECT m.id, m.subject, m.status, m.recipient_count, m.groups_json, m.reply_to, m.created_at, m.finished_at, ${SENDER}, ${COUNTS}
+      `SELECT m.id, m.subject, m.status, m.recipient_count, m.groups_json, m.reply_to, m.created_at, m.finished_at, ${SENDER}, ${COUNTS},
+              (SELECT COUNT(*) FROM comms_attachments a WHERE a.message_id = m.id) AS attachment_count
        FROM comms_messages m
        LEFT JOIN comms_recipients r ON r.message_id = m.id
        LEFT JOIN users u ON u.id = m.sent_by_user_id
@@ -294,7 +329,7 @@ async function getMessage(req, res) {
     const id = parseInt(req.params.id, 10);
     if (!id) return res.status(404).json({ error: 'Email not found.' });
     const rows = await query(
-      `SELECT m.id, m.subject, m.body_text, m.status, m.recipient_count, m.groups_json, m.reply_to, m.created_at, m.finished_at, ${SENDER}, ${COUNTS}
+      `SELECT m.id, m.subject, m.body_text, m.body_html, m.status, m.recipient_count, m.groups_json, m.reply_to, m.created_at, m.finished_at, ${SENDER}, ${COUNTS}
        FROM comms_messages m
        LEFT JOIN comms_recipients r ON r.message_id = m.id
        LEFT JOIN users u ON u.id = m.sent_by_user_id
@@ -309,10 +344,110 @@ async function getMessage(req, res) {
       `SELECT email, name, roles, status, error, sent_at FROM comms_recipients WHERE message_id = ? ORDER BY (status = 'failed') DESC, (status = 'skipped') DESC, id`,
       [id]
     );
-    res.json({ message: { ...shapeMessage(rows[0]), body: rows[0].body_text }, recipients });
+    const attachments = await files.listForMessage(id);
+    res.json({ message: { ...shapeMessage(rows[0]), body: rows[0].body_text, body_html: rows[0].body_html || null, attachments }, recipients });
   } catch (err) {
     console.error('[Comms] getMessage:', err.message);
     res.status(500).json({ error: 'Could not load the email.' });
+  }
+}
+
+// ── Saved templates (ADR 0012 Amendment 3) ───────────────────────────
+
+const TEMPLATE_NAME_MAX = 100;
+const MAX_TEMPLATES = 200;
+
+async function listTemplates(req, res) {
+  try {
+    const rows = await query(
+      'SELECT id, name, subject, body_html, updated_at FROM comms_templates WHERE event_id = ? ORDER BY name LIMIT ?',
+      [getEventId(req), MAX_TEMPLATES]
+    );
+    res.json({ templates: rows });
+  } catch (err) {
+    console.error('[Comms] listTemplates:', err.message);
+    res.status(500).json({ error: 'Could not load the templates.' });
+  }
+}
+
+/** Save a template; a name already used in this festival replaces that template. */
+async function saveTemplate(req, res) {
+  try {
+    const eventId = getEventId(req);
+    const name = String(req.body?.name || '').replace(/\s+/g, ' ').trim();
+    const subject = String(req.body?.subject || '').replace(/[\r\n]+/g, ' ').trim();
+    if (!name) return res.status(400).json({ error: 'Give the template a name.' });
+    if (name.length > TEMPLATE_NAME_MAX) return res.status(400).json({ error: `Keep the name under ${TEMPLATE_NAME_MAX} characters.` });
+    if (subject.length > MAX_SUBJECT) return res.status(400).json({ error: `Keep the subject under ${MAX_SUBJECT} characters.` });
+    if (typeof req.body?.body_html !== 'string' || req.body.body_html.length > rich.MAX_HTML) return res.status(400).json({ error: 'Write a message.' });
+    const html = rich.cleanHtml(req.body.body_html);
+    if (rich.isEmpty(html)) return res.status(400).json({ error: 'Write a message.' });
+    const existing = await query('SELECT id FROM comms_templates WHERE event_id = ? AND name = ? LIMIT 1', [eventId, name]);
+    if (!existing.length) {
+      const [{ n }] = await query('SELECT COUNT(*) AS n FROM comms_templates WHERE event_id = ?', [eventId]);
+      if (Number(n) >= MAX_TEMPLATES) return res.status(400).json({ error: `A festival can keep at most ${MAX_TEMPLATES} templates. Delete one first.` });
+    }
+    await query(
+      `INSERT INTO comms_templates (event_id, name, subject, body_html, saved_by_user_id, saved_by_admin_id) VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE subject = VALUES(subject), body_html = VALUES(body_html), saved_by_user_id = VALUES(saved_by_user_id), saved_by_admin_id = VALUES(saved_by_admin_id)`,
+      [eventId, name, subject, html, actorUserId(req), actorAdminId(req)]
+    );
+    const [tpl] = await query('SELECT id, name, subject, body_html, updated_at FROM comms_templates WHERE event_id = ? AND name = ? LIMIT 1', [eventId, name]);
+    res.status(existing.length ? 200 : 201).json({ template: tpl, replaced: Boolean(existing.length) });
+  } catch (err) {
+    console.error('[Comms] saveTemplate:', err.message);
+    res.status(500).json({ error: 'Could not save the template.' });
+  }
+}
+
+async function deleteTemplate(req, res) {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const result = await query('DELETE FROM comms_templates WHERE id = ? AND event_id = ?', [id || 0, getEventId(req)]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Template not found.' });
+    res.json({ deleted: true });
+  } catch (err) {
+    console.error('[Comms] deleteTemplate:', err.message);
+    res.status(500).json({ error: 'Could not delete the template.' });
+  }
+}
+
+// ── Attachments (ADR 0012 Amendment 3) ───────────────────────────────
+
+function attachmentError(res, err, what) {
+  if (err instanceof files.AttachmentError) return res.status(err.status).json({ error: err.message });
+  console.error(`[Comms] ${what}:`, err.message);
+  return res.status(500).json({ error: 'Could not upload the file.' });
+}
+
+async function attachmentLimits(req, res) {
+  res.json(files.limits());
+}
+
+async function startAttachment(req, res) {
+  try {
+    const out = await files.start(getEventId(req), actorOf(req), { fileName: req.body?.file_name, size: req.body?.size });
+    res.status(201).json(out);
+  } catch (err) {
+    attachmentError(res, err, 'startAttachment');
+  }
+}
+
+async function attachmentChunk(req, res) {
+  try {
+    const out = await files.appendChunk(getEventId(req), actorOf(req), parseInt(req.params.id, 10) || 0, { offset: req.body?.offset, data: req.body?.data });
+    res.json(out);
+  } catch (err) {
+    attachmentError(res, err, 'attachmentChunk');
+  }
+}
+
+async function deleteAttachment(req, res) {
+  try {
+    await files.remove(getEventId(req), actorOf(req), parseInt(req.params.id, 10) || 0);
+    res.json({ deleted: true });
+  } catch (err) {
+    attachmentError(res, err, 'deleteAttachment');
   }
 }
 
@@ -402,4 +537,8 @@ async function resubscribe(req, res) {
   }
 }
 
-module.exports = { searchContacts, listGroups, lookup, preview, sendTest, send, listMessages, getMessage, unsubscribePage, unsubscribe, resubscribe };
+module.exports = {
+  searchContacts, listGroups, lookup, preview, sendTest, send, listMessages, getMessage,
+  listTemplates, saveTemplate, deleteTemplate, attachmentLimits, startAttachment, attachmentChunk, deleteAttachment,
+  unsubscribePage, unsubscribe, resubscribe,
+};

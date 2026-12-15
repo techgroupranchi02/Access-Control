@@ -8,6 +8,7 @@
  */
 
 const { query } = require('../../config/database');
+const rich = require('./commsRichText.service');
 
 const esc = (v) => String(v ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -39,14 +40,25 @@ function paragraphHtml(text) {
 }
 
 /**
- * One person's copy of the email.
+ * One person's copy of the email. bodyHtml (a formatted message, ADR 0012 Amendment 3) is cleaned again here and
+ * wins over body; without it the plain-text body is laid out as before.
  * @returns {{ subject: string, text: string, html: string }}
  */
-function renderEmail({ subject, body, name, festivalName, unsubscribeUrl }) {
+function renderEmail({ subject, body, bodyHtml, name, festivalName, unsubscribeUrl }) {
   const fields = { name, festivalName };
   const subj = mergeFields(subject, fields).replace(/[\r\n]+/g, ' ').trim();
-  const text = mergeFields(body, fields).replace(/\r\n?/g, '\n').trim();
-  const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const clean = bodyHtml ? rich.cleanHtml(bodyHtml) : '';
+  let text;
+  let content;
+  if (clean) {
+    const merged = rich.mergeHtml(clean, fields);
+    text = rich.htmlToText(merged);
+    content = rich.emailBodyHtml(merged);
+  } else {
+    text = mergeFields(body, fields).replace(/\r\n?/g, '\n').trim();
+    const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+    content = paragraphs.map((p) => `<p style="margin: 0 0 16px;">${paragraphHtml(p)}</p>`).join('\n              ');
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -61,7 +73,7 @@ function renderEmail({ subject, body, name, festivalName, unsubscribeUrl }) {
           </tr>
           <tr>
             <td style="padding: 24px 28px; font-family: ${SANS}; font-size: 15px; line-height: 1.6; color: #27272a;">
-              ${paragraphs.map((p) => `<p style="margin: 0 0 16px;">${paragraphHtml(p)}</p>`).join('\n              ')}
+              ${content}
             </td>
           </tr>
           <tr>

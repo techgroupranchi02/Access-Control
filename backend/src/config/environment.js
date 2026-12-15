@@ -131,6 +131,10 @@ const env = {
     dailyLimitPerEvent: intSetting('COMMS_DAILY_LIMIT_PER_EVENT', intSetting('COMMS_DAILY_LIMIT_TOTAL', 100)),
     // Addresses not linked to the festival one festival may email in a rolling 24 hours; 0 = no cap
     unlinkedDailyLimit: intSetting('COMMS_UNLINKED_DAILY_LIMIT', 100),
+    // Attachments per email (ADR 0012 Amendment 3; suggested answer to the plan's open question 17). Every copy
+    // carries the files, so keep them small. At least 1 file and 1 MB; at most 10 MB (mail providers' limits).
+    attachmentMaxFiles: Math.max(intSetting('COMMS_ATTACHMENT_MAX_FILES', 5), 1),
+    attachmentMaxBytes: Math.min(Math.max(intSetting('COMMS_ATTACHMENT_MAX_MB', 7), 1), 10) * 1024 * 1024,
     // Most recipients one email can have (owner decision 14 Dec 2026: 100 by default)
     maxRecipientsPerMessage: Math.max(parseInt(process.env.COMMS_MAX_RECIPIENTS_PER_MESSAGE, 10) || 100, 1),
     // Dev and staging: every email goes to this inbox instead (the real address goes in the subject), because their

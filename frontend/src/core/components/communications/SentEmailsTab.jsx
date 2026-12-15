@@ -8,12 +8,15 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
-import { ArrowBackIcon, SearchIcon } from '../common/Icons';
+import { ArrowBackIcon, DescriptionIcon, SearchIcon } from '../common/Icons';
 import { StatusChip } from '../common/PageParts';
 
 const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
 const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const POLL_MS = 3000;
+const sizeLabel = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB` : `${Math.max(Math.round(bytes / 1024), 1)} KB`);
+// A formatted message (cleaned on the server) shown in a sandboxed frame: no scripts, no access to the page.
+const messageDoc = (html) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;padding:14px 16px;font:14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#27272a;background:#fff}img{max-width:100%;height:auto}a{color:#2563eb}h2,h3{margin:0 0 10px}p{margin:0 0 12px}</style></head><body>${html}</body></html>`;
 const GROUP_LABELS = { delegates: 'all delegates', filmmakers: 'all filmmakers', jury: 'jury', team: 'team' };
 
 function statusOf(m) {
@@ -77,7 +80,20 @@ function MessageDetail({ id, onBack }) {
         <span>By {m.sent_by || 'unknown'}</span>
         {m.reply_to && <span>Replies to {m.reply_to}</span>}
       </p>
-      <pre className="fc-mail-body">{m.body}</pre>
+      {m.body_html
+        ? <iframe title="Message" sandbox="" className="fc-mail-body-frame" srcDoc={messageDoc(m.body_html)} />
+        : <pre className="fc-mail-body">{m.body}</pre>}
+      {m.attachments?.length > 0 && (
+        <ul className="fc-mail-file-list" aria-label="Attachments">
+          {m.attachments.map((a) => (
+            <li key={a.id} className="fc-mail-file">
+              <DescriptionIcon size={15} />
+              <span className="fc-mail-file-name" title={a.file_name}>{a.file_name}</span>
+              <span className="fc-mail-file-size">{sizeLabel(a.size_bytes)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="fc-comms-label-row">
         <p className="fc-comms-label">Recipients <span>{fmt(m.recipient_count + m.skipped_count)}</span></p>
@@ -158,7 +174,7 @@ export default function SentEmailsTab({ openId, onOpen }) {
               <button type="button" className="fc-mail-row-title" onClick={(e) => { e.stopPropagation(); onOpen(m.id); }}>{m.subject}</button>
               <span className="fc-comms-row-meta">
                 To {fmt(m.recipient_count)} {m.recipient_count === 1 ? 'person' : 'people'}{to.length ? `, including ${to.join(', ')}` : ''}
-                {' · '}{fmt(m.sent_count)} sent{m.failed_count ? ` · ${fmt(m.failed_count)} failed` : ''}{m.waiting_count ? ` · ${fmt(m.waiting_count)} waiting` : ''}{m.skipped_count ? ` · ${fmt(m.skipped_count)} unsubscribed, left out` : ''}
+                {' · '}{fmt(m.sent_count)} sent{m.failed_count ? ` · ${fmt(m.failed_count)} failed` : ''}{m.waiting_count ? ` · ${fmt(m.waiting_count)} waiting` : ''}{m.skipped_count ? ` · ${fmt(m.skipped_count)} unsubscribed, left out` : ''}{m.attachment_count ? ` · ${fmt(m.attachment_count)} ${m.attachment_count === 1 ? 'attachment' : 'attachments'}` : ''}
               </span>
             </div>
           </li>
