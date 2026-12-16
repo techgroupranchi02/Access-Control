@@ -7,18 +7,18 @@ FestiPlus is a multi-tenant film-festival operating system run by **Freecomers**
 - **Audience:** register delegates, issue QR badges, check people in at screenings, and collect audience votes.
 - **Payouts:** track submission fees and settlements to the festival's bank account.
 
-| Environment | URL |
-| --- | --- |
-| Production | `ffestiplus.freecomers.com` |
+| Environment | URL                                                                |
+| ----------- | ------------------------------------------------------------------ |
+| Production  | `ffestiplus.freecomers.com`                                        |
 | Development | `ffestiplus.autovertest.com` (and other `*.autovertest.com` hosts) |
 
 ## Tech stack
 
-| Part | Stack |
-| --- | --- |
-| `backend/` | Node.js, Express 4 (CommonJS), MySQL via `mysql2/promise`, JWT auth |
+| Part        | Stack                                                                |
+| ----------- | -------------------------------------------------------------------- |
+| `backend/`  | Node.js, Express 4 (CommonJS), MySQL via `mysql2/promise`, JWT auth  |
 | `frontend/` | React 19, Vite, React Router 7, plain `.jsx` (no TypeScript), oxlint |
-| CI/CD | Jenkins (`Jenkinsfile`), pm2, nginx |
+| CI/CD       | Jenkins (`Jenkinsfile`), pm2, nginx                                  |
 
 ## Repository layout
 
@@ -82,38 +82,38 @@ The Vite dev server forwards `/api` to `http://127.0.0.1:4000`, so you can leave
 
 ### Backend (`backend/.env`)
 
-| Key | Purpose |
-| --- | --- |
-| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | MySQL connection |
-| `APP_PORT` | API port (default `4000`) |
-| `NODE_ENV` | `development` or `production` |
-| `FRONTEND_URL` | Public URL of the frontend. Also used to pick the default Freecomers API host. |
-| `JWT_SECRET_KEY` | Secret for signing access tokens. Use a long random value in production. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in |
-| `FREECOMERS_API_URL` | This environment's Freecomers Laravel API, used for media URLs, the login fallback and admin-token checks. If unset, it is derived from `FRONTEND_URL`. |
-| `FREECOMERS_ADMIN_API_URL` | Optional override used only for admin-panel token checks |
-| `KASHISH_API_URL`, `KASHISH_API_KEY` | The Kashish voting app's API |
-| `KASHISH_SYNC_INTERVAL_SEC` | How often votes are pulled while a voting window is open (default `120`; `0` disables auto-sync) |
+| Key                                                               | Purpose                                                                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | MySQL connection                                                                                                                                        |
+| `APP_PORT`                                                        | API port (default `4000`)                                                                                                                               |
+| `NODE_ENV`                                                        | `development` or `production`                                                                                                                           |
+| `FRONTEND_URL`                                                    | Public URL of the frontend. Also used to pick the default Freecomers API host.                                                                          |
+| `JWT_SECRET_KEY`                                                  | Secret for signing access tokens. Use a long random value in production.                                                                                |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in                                                                                                                                          |
+| `FREECOMERS_API_URL`                                              | This environment's Freecomers Laravel API, used for media URLs, the login fallback and admin-token checks. If unset, it is derived from `FRONTEND_URL`. |
+| `FREECOMERS_ADMIN_API_URL`                                        | Optional override used only for admin-panel token checks                                                                                                |
+| `KASHISH_API_URL`, `KASHISH_API_KEY`                              | The Kashish voting app's API                                                                                                                            |
+| `KASHISH_SYNC_INTERVAL_SEC`                                       | How often votes are pulled while a voting window is open (default `120`; `0` disables auto-sync)                                                        |
 
 ### Frontend (`frontend/.env`)
 
-| Key | Purpose |
-| --- | --- |
-| `VITE_API_URL` | API base URL (default `/api`) |
-| `VITE_GOOGLE_CLIENT_ID` | Google sign-in client ID |
+| Key                     | Purpose                       |
+| ----------------------- | ----------------------------- |
+| `VITE_API_URL`          | API base URL (default `/api`) |
+| `VITE_GOOGLE_CLIENT_ID` | Google sign-in client ID      |
 
 Never commit `.env` files or secrets.
 
 ## Commands
 
-| Where | Command | What it does |
-| --- | --- | --- |
-| `backend/` | `npm run dev` | Start the API |
-| `backend/` | `npm start` | Start the API with `NODE_ENV=production` |
-| `backend/` | `npm run migrate` | Run all migrations, then sync modules, pages and permissions |
-| `frontend/` | `npm run dev` | Start the Vite dev server |
-| `frontend/` | `npm run build` | Production build into `frontend/dist` |
-| `frontend/` | `npm run lint` | Lint with oxlint |
+| Where       | Command           | What it does                                                 |
+| ----------- | ----------------- | ------------------------------------------------------------ |
+| `backend/`  | `npm run dev`     | Start the API                                                |
+| `backend/`  | `npm start`       | Start the API with `NODE_ENV=production`                     |
+| `backend/`  | `npm run migrate` | Run all migrations, then sync modules, pages and permissions |
+| `frontend/` | `npm run dev`     | Start the Vite dev server                                    |
+| `frontend/` | `npm run build`   | Production build into `frontend/dist`                        |
+| `frontend/` | `npm run lint`    | Lint with oxlint                                             |
 
 There is no automated test suite yet. Check changes by running the app, and lint the frontend before pushing.
 
@@ -138,15 +138,15 @@ Features are modules (`core`, `addon` or `custom`) that are switched on per even
 
 ### Main API areas
 
-| Area | Paths |
-| --- | --- |
-| Auth | `/api/auth` |
-| Events and team | `/api/events`, `/api/team` |
-| Submissions and reviews | `/api/submissions`, `/api/reviews` |
-| Audience | `/api/registration`, `/api/attendance`, `/api/voting`, `/api/audience` |
-| Payouts | `/api/payouts`, `/api/payments` |
-| Public, no login | `/api/public/vote/:token`, `/api/public/results/:eventId` |
-| SaaS console (Freecomers admin panel) | `/api/admin/saas` |
+| Area                                  | Paths                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| Auth                                  | `/api/auth`                                                            |
+| Events and team                       | `/api/events`, `/api/team`                                             |
+| Submissions and reviews               | `/api/submissions`, `/api/reviews`                                     |
+| Audience                              | `/api/registration`, `/api/attendance`, `/api/voting`, `/api/audience` |
+| Payouts                               | `/api/payouts`, `/api/payments`                                        |
+| Public, no login                      | `/api/public/vote/:token`, `/api/public/results/:eventId`              |
+| SaaS console (Freecomers admin panel) | `/api/admin/saas`                                                      |
 
 [CLAUDE.md](CLAUDE.md) has the full route map.
 
@@ -180,9 +180,9 @@ Each festival designs its passes in Settings › Badges & Passes (`/settings/bad
 
 Jenkins deploys on every push:
 
-| Branch | Target |
-| --- | --- |
-| `main` | Production |
+| Branch           | Target      |
+| ---------------- | ----------- |
+| `main`           | Production  |
 | any other branch | Development |
 
 The pipeline runs these steps:
@@ -206,3 +206,5 @@ CORS and CSP allowed domains are set in `backend/src/core/middleware/security.mi
   - [0003: Kashish vote verification and results publication](docs/adr/0003-kashish-vote-verification-and-results-publication.md)
 
 Add a new ADR in `docs/adr/` (`NNNN-kebab-title.md`) for any significant design decision.
+
+## testing incremental commit workflow
