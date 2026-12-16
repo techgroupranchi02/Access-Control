@@ -4,10 +4,12 @@
  * The message is plain text as staff typed it. Merge fields are filled in per person ({{name}}, {{festival_name}}),
  * then the text is escaped and laid out: blank lines start a new paragraph, single line breaks are kept and web
  * links become clickable. Nothing staff type is treated as HTML. The footer carries the person's unsubscribe link
- * (commsUnsubscribe.service.js; ADR 0012 Amendment 1).
+ * (commsUnsubscribe.service.js; ADR 0012 Amendment 1), and under the card a "Powered by Freecomers" line linking to
+ * FREECOMERS_SITE_URL.
  */
 
 const { query } = require('../../config/database');
+const env = require('../../config/environment');
 const rich = require('./commsRichText.service');
 
 const esc = (v) => String(v ?? '')
@@ -83,6 +85,9 @@ function renderEmail({ subject, body, bodyHtml, name, festivalName, unsubscribeU
             </td>
           </tr>
         </table>
+        <p style="margin: 14px 0 0; font-family: ${SANS}; font-size: 12px; line-height: 1.5; color: #a1a1aa; text-align: center;">
+          Powered by <a href="${esc(env.freecomersSiteUrl)}" style="color: #71717a; text-decoration: underline;">Freecomers</a>
+        </p>
       </td>
     </tr>
   </table>
@@ -90,7 +95,8 @@ function renderEmail({ subject, body, bodyHtml, name, festivalName, unsubscribeU
 </html>`;
 
   const footer = `\n\n--\nSent by ${festivalName || 'the festival'}. Reply to this email to reach the festival.`
-    + (unsubscribeUrl ? `\nUnsubscribe from ${festivalName || 'this festival'}'s emails: ${unsubscribeUrl}` : '');
+    + (unsubscribeUrl ? `\nUnsubscribe from ${festivalName || 'this festival'}'s emails: ${unsubscribeUrl}` : '')
+    + `\nPowered by Freecomers: ${env.freecomersSiteUrl}`;
   return { subject: subj, text: text + footer, html };
 }
 

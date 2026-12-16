@@ -17798,7 +17798,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-detail-title { margin: 12px 0 6px; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
 .fc-mail-body { margin: 14px 0 22px; padding: 14px 16px; max-height: 260px; overflow: auto; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: var(--fc-surface-subtle); font-family: var(--fc-font-family); font-size: 0.8125rem; line-height: 1.6; color: var(--fc-text-secondary); white-space: pre-wrap; word-break: break-word; }
 /* Communications: rich-text editor, templates menu, attachments (ADR 0012 Amendment 3) */
-.fc-rte { margin-top: 6px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface); }
+.fc-rte { margin-top: 6px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); }
 .fc-rte:focus-within { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
 .fc-rte-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px; border-bottom: 1px solid var(--fc-border-subtle); }
 .fc-rte-btn { min-width: 30px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; font-family: var(--fc-font-family); font-size: 0.8125rem; color: var(--fc-text-secondary); cursor: pointer; }
