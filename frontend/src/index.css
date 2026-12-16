@@ -17819,6 +17819,9 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-rte-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--fc-text-light); pointer-events: none; }
 .fc-rte.is-disabled { opacity: .6; }
 .fc-rte-loading { margin: 0; padding: 14px; min-height: 200px; }
+/* Buttons with an icon in New email: icon and label centred on one line */
+.fc-mail-compose .fc-sched-quiet-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.2; }
+.fc-mail-compose .fc-sched-quiet-btn svg { flex-shrink: 0; }
 .fc-mail-tpl-row { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
 .fc-mail-tpl { position: relative; }
 .fc-mail-tpl-menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); width: 320px; max-height: 360px; overflow-y: auto; padding: 4px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-elevated); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
