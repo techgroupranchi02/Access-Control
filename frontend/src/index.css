@@ -17819,6 +17819,9 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-rte-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--fc-text-light); pointer-events: none; }
 .fc-rte.is-disabled { opacity: .6; }
 .fc-rte-loading { margin: 0; padding: 14px; min-height: 200px; }
+/* New email's subject: a field like the message box (the shared underline style blends into the page in light mode) */
+.fc-mail-compose .fc-comms-title-input { margin-top: 6px; padding: 10px 14px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); }
+.fc-mail-compose .fc-comms-title-input:focus { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
 /* Buttons with an icon in New email: icon and label centred on one line */
 .fc-mail-compose .fc-sched-quiet-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.2; }
 .fc-mail-compose .fc-sched-quiet-btn svg { flex-shrink: 0; }
