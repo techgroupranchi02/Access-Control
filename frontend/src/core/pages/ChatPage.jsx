@@ -11,7 +11,7 @@
  * email), so a refresh or a shared link lands on it. Tabs live in components/communications/.
  */
 
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useFestivalConfig } from '../hooks/useFestivalConfig';
@@ -49,6 +49,8 @@ export default function ChatPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [comms, setCommsState] = useState(getComms);
   const [notice, setNotice] = useState(null);
+  const [reuse, setReuse] = useState(null); // { subject, html }: "Use again" from Sent, read once by New email
+  const clearReuse = useCallback(() => setReuse(null), []);
 
   // The comms module itself: isModuleEnabled('comms') also answers true for chat (alias), but /api/comms needs comms
   const commsOn = currentFestival?.saas_enabled !== 0 && (features || []).some((f) => (f.module_key === 'comms' || f.feature_key === 'comms') && (f.is_enabled === 1 || f.is_enabled === true));
@@ -81,6 +83,16 @@ export default function ChatPage() {
     setNotice(null);
   };
 
+  // Sent › Use again: open New email with that email's subject and message (plain-text emails become paragraphs)
+  const canSendEmail = emailOn && can('comms:publish');
+  const reuseEmail = (m) => {
+    const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const html = m.body_html || String(m.body || '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+      .map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    setReuse({ subject: m.subject || '', html });
+    goTo('email');
+  };
+
   const counts = {
     channels: CHANNELS.length,
     posts: comms.posts.length,
@@ -107,8 +119,8 @@ export default function ChatPage() {
       )}
 
       <div className="fc-comms-body">
-        {tab === 'email' && <ComposeEmailTab onSent={(id) => goTo('sent', { email: String(id) })} />}
-        {tab === 'sent' && <SentEmailsTab openId={openEmail} onOpen={(id) => goTo('sent', id ? { email: String(id) } : {})} />}
+        {tab === 'email' && <ComposeEmailTab onSent={(id) => goTo('sent', { email: String(id) })} initialDraft={reuse} onDraftUsed={clearReuse} />}
+        {tab === 'sent' && <SentEmailsTab openId={openEmail} onOpen={(id) => goTo('sent', id ? { email: String(id) } : {})} onUseAgain={canSendEmail ? reuseEmail : undefined} />}
         {tab === 'channels' && (
           <ChannelsTab
             messages={comms.messages}

@@ -47,7 +47,7 @@ function newToken() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function ComposeEmailTab({ onSent }) {
+export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
   const [groups, setGroups] = useState([]);
   const [pickedGroups, setPickedGroups] = useState([]);
   const [people, setPeople] = useState([]); // [{ email, name, roles, linked }]
@@ -58,9 +58,10 @@ export default function ComposeEmailTab({ onSent }) {
   const [paste, setPaste] = useState('');
   const [invalid, setInvalid] = useState([]);
   const [showAll, setShowAll] = useState(false);
-  const [subject, setSubject] = useState('');
-  const [html, setHtml] = useState('');
-  const [htmlEmpty, setHtmlEmpty] = useState(true);
+  // "Use again" from Sent opens New email with that email's subject and message (recipients and files aren't copied)
+  const [subject, setSubject] = useState(() => initialDraft?.subject || '');
+  const [html, setHtml] = useState(() => initialDraft?.html || '');
+  const [htmlEmpty, setHtmlEmpty] = useState(() => !initialDraft?.html);
   const [templates, setTemplates] = useState([]);
   const [tplOpen, setTplOpen] = useState(false);
   const [files, setFiles] = useState([]); // [{ key, id, name, size, sent (bytes), status: 'uploading' | 'done' | 'error', error }]
@@ -78,6 +79,13 @@ export default function ComposeEmailTab({ onSent }) {
     api.get('/comms/templates').then((r) => setTemplates(r.data.templates || [])).catch(() => {});
     api.get('/comms/attachments/limits').then((r) => setLimits(r.data)).catch(() => {});
   }, []);
+
+  // A copied email is used once; the page forgets it so the next visit to New email starts empty
+  useEffect(() => {
+    if (!initialDraft) return;
+    notify('Subject and message copied from the sent email. Add the recipients; attachments need adding again.');
+    onDraftUsed?.();
+  }, [initialDraft, onDraftUsed]);
 
   // Close the templates menu when clicking elsewhere
   useEffect(() => {
@@ -168,7 +176,11 @@ export default function ComposeEmailTab({ onSent }) {
   const doneIds = () => files.filter((f) => f.status === 'done' && f.id).map((f) => f.id);
   const draft = () => ({ subject: subject.trim(), body_html: html, attachment_ids: doneIds() });
 
-  const onEditor = (value, empty) => { setHtml(value); setHtmlEmpty(empty); };
+  const onEditor = (value, empty) => {
+    setHtml(value);
+    setHtmlEmpty(empty);
+    if (empty) setPreview(null); // nothing left to preview; an open preview would show the old message
+  };
 
   // ── Templates ──
   const applyTemplate = async (t) => {
@@ -200,6 +212,7 @@ export default function ComposeEmailTab({ onSent }) {
     try {
       await api.delete(`/comms/templates/${t.id}`);
       setTemplates((cur) => cur.filter((x) => x.id !== t.id));
+      notify(`Template "${t.name}" deleted.`);
     } catch (err) {
       notify(errorOf(err, 'Could not delete the template.'), { tone: 'danger' });
     }
@@ -470,7 +483,7 @@ export default function ComposeEmailTab({ onSent }) {
         )}
 
         <div className="fc-comms-compose-actions">
-          <button type="button" className="fc-sched-quiet-btn" onClick={showPreview} disabled={!hasMessage || busy === 'preview'}>
+          <button type="button" className="fc-sched-quiet-btn" onClick={showPreview} disabled={!preview && (!hasMessage || busy === 'preview')}>
             <VisibilityIcon size={15} /> {preview ? 'Hide preview' : 'Preview'}
           </button>
           <button type="button" className="fc-sched-quiet-btn" onClick={sendTest} disabled={!subject.trim() || !hasMessage || Boolean(busy) || uploading}>

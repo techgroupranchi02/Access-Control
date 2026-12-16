@@ -8,14 +8,23 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
-import { ArrowBackIcon, DescriptionIcon, SearchIcon } from '../common/Icons';
+import { ArrowBackIcon, ContentCopyIcon, DescriptionIcon, SearchIcon } from '../common/Icons';
 import { StatusChip } from '../common/PageParts';
 
 const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
 const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const POLL_MS = 3000;
 const sizeLabel = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB` : `${Math.max(Math.round(bytes / 1024), 1)} KB`);
-// A formatted message (cleaned on the server) shown in a sandboxed frame: no scripts, no access to the page.
+// A formatted message (cleaned on the server) shown in a sandboxed frame. No scripts run in it; allow-same-origin only
+// lets this page read the frame's height so the frame grows to fit the message (no box scrolling inside the page).
+const fitFrame = (e) => {
+  const frame = e.currentTarget;
+  try {
+    // the body's own height (the document is never shorter than the frame, so it can't be used to shrink it)
+    const h = Math.ceil(frame.contentDocument?.body?.getBoundingClientRect().height || 0);
+    if (h) frame.style.height = `${Math.min(Math.max(h + 2, 120), 4000)}px`;
+  } catch { /* leave the default height */ }
+};
 const messageDoc = (html) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;padding:14px 16px;font:14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#27272a;background:#fff}img{max-width:100%;height:auto}a{color:#2563eb}h2,h3{margin:0 0 10px}p{margin:0 0 12px}</style></head><body>${html}</body></html>`;
 const GROUP_LABELS = { delegates: 'all delegates', filmmakers: 'all filmmakers', jury: 'jury', team: 'team' };
 
@@ -34,7 +43,7 @@ const RECIPIENT_STATUS = {
   sending: { tone: 'info', label: 'Sending' },
 };
 
-function MessageDetail({ id, onBack }) {
+function MessageDetail({ id, onBack, onUseAgain }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
@@ -73,7 +82,14 @@ function MessageDetail({ id, onBack }) {
   return (
     <div className="fc-mail-detail">
       <button type="button" className="fc-sched-link" onClick={onBack}><ArrowBackIcon size={14} /> All sent emails</button>
-      <h2 className="fc-mail-detail-title">{m.subject}</h2>
+      <div className="fc-mail-detail-head">
+        <h2 className="fc-mail-detail-title">{m.subject}</h2>
+        {onUseAgain && (
+          <button type="button" className="fc-sched-quiet-btn" onClick={() => onUseAgain(m)} title="Start a new email with this subject and message">
+            <ContentCopyIcon size={15} /> Use again
+          </button>
+        )}
+      </div>
       <p className="fc-comms-row-top">
         <StatusChip tone={st.tone}>{st.label}</StatusChip>
         <span>{when(m.created_at)}</span>
@@ -81,7 +97,7 @@ function MessageDetail({ id, onBack }) {
         {m.reply_to && <span>Replies to {m.reply_to}</span>}
       </p>
       {m.body_html
-        ? <iframe title="Message" sandbox="" className="fc-mail-body-frame" srcDoc={messageDoc(m.body_html)} />
+        ? <iframe title="Message" sandbox="allow-same-origin" className="fc-mail-body-frame" srcDoc={messageDoc(m.body_html)} onLoad={fitFrame} />
         : <pre className="fc-mail-body">{m.body}</pre>}
       {m.attachments?.length > 0 && (
         <ul className="fc-mail-file-list" aria-label="Attachments">
@@ -119,9 +135,9 @@ function MessageDetail({ id, onBack }) {
                 const rs = RECIPIENT_STATUS[r.status] || RECIPIENT_STATUS.queued;
                 return (
                   <tr key={r.email}>
-                    <td><strong>{r.name || r.email}</strong>{r.name && <span className="fc-mail-sub">{r.email}</span>}</td>
-                    <td className="fc-mail-sub">{(r.roles || '').split(' | ').join(' · ')}</td>
-                    <td>
+                    <td data-label="Recipient"><strong>{r.name || r.email}</strong>{r.name && <span className="fc-mail-sub">{r.email}</span>}</td>
+                    <td className="fc-mail-sub" data-label="Who">{(r.roles || '').split(' | ').join(' · ')}</td>
+                    <td data-label="Status">
                       <StatusChip tone={rs.tone}>{rs.label}</StatusChip>
                       {r.status === 'sent' && r.sent_at && <span className="fc-mail-sub">{when(r.sent_at)}</span>}
                       {r.status === 'failed' && r.error && <span className="fc-mail-sub fc-mail-error">{r.error}</span>}
@@ -137,7 +153,7 @@ function MessageDetail({ id, onBack }) {
   );
 }
 
-export default function SentEmailsTab({ openId, onOpen }) {
+export default function SentEmailsTab({ openId, onOpen, onUseAgain }) {
   const [messages, setMessages] = useState(null);
   const [error, setError] = useState('');
 
@@ -153,7 +169,7 @@ export default function SentEmailsTab({ openId, onOpen }) {
     return () => clearInterval(t);
   }, [anySending, openId, load]);
 
-  if (openId) return <MessageDetail id={openId} onBack={() => onOpen(null)} />;
+  if (openId) return <MessageDetail id={openId} onBack={() => onOpen(null)} onUseAgain={onUseAgain} />;
   if (error) return <p className="fc-comms-empty">{error}</p>;
   if (!messages) return <p className="fc-comms-empty">Loading…</p>;
   if (!messages.length) return <p className="fc-comms-empty">No emails sent yet. Use New email to write one.</p>;

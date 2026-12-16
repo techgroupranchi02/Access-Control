@@ -17793,6 +17793,8 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-row-title:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); border-radius: 4px; }
 .fc-mail-detail { max-width: 1100px; }
 .fc-mail-detail .fc-sched-link { display: inline-flex; align-items: center; gap: 4px; }
+.fc-mail-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.fc-mail-detail-head .fc-sched-quiet-btn { display: inline-flex; align-items: center; gap: 6px; }
 .fc-mail-detail-title { margin: 12px 0 6px; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
 .fc-mail-body { margin: 14px 0 22px; padding: 14px 16px; max-height: 260px; overflow: auto; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: var(--fc-surface-subtle); font-family: var(--fc-font-family); font-size: 0.8125rem; line-height: 1.6; color: var(--fc-text-secondary); white-space: pre-wrap; word-break: break-word; }
 /* Communications: rich-text editor, templates menu, attachments (ADR 0012 Amendment 3) */
@@ -17839,6 +17841,15 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-file.is-error .fc-mail-file-size { color: var(--fc-danger-text, var(--fc-warning-text)); }
 .fc-mail-body-frame { display: block; width: 100%; height: 320px; margin: 14px 0 12px; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: #fff; }
 .fc-mail-detail .fc-mail-file-list { margin: 0 0 22px; }
+/* Phones: one recipient per card instead of a three-column table */
+@media (max-width: 640px) {
+  .fc-mail-table thead { display: none; }
+  .fc-mail-table, .fc-mail-table tbody, .fc-mail-table tr, .fc-mail-table td { display: block; width: 100%; box-sizing: border-box; }
+  .fc-mail-table tr { padding: 10px 0; border-bottom: 1px solid var(--fc-border-subtle); }
+  .fc-mail-table td { padding: 2px 0; border-bottom: none; }
+  .fc-mail-table td[data-label="Status"] { margin-top: 6px; }
+  .fc-mail-detail-head .fc-sched-quiet-btn { width: 100%; justify-content: center; }
+}
 .fc-mail-filter { margin-bottom: 0; }
 .fc-mail-table-wrap { overflow-x: auto; }
 .fc-mail-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
