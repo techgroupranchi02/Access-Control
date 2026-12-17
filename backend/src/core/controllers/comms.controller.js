@@ -7,8 +7,8 @@
  *   POST /messages/preview      the email as the first recipient will see it (comms:view)
  *   POST /messages/test         send one copy to the signed-in user (comms:publish)
  *   POST /messages              send to groups and addresses; dry_run: true only counts the people (comms:publish)
- *   GET  /messages              sent emails with their counts (comms:view)
- *   GET  /messages/:id          one email, its attachments and every recipient's status (comms:view)
+ *   GET  /messages              sent emails with their counts, a page at a time (comms:view)
+ *   GET  /messages/:id          one email, its attachments and a page of its recipients' statuses (comms:view)
  *   GET  /templates             the festival's saved templates (comms:publish; ADR 0012 Amendment 3)
  *   POST /templates             save a template; a name already used replaces that template (comms:publish)
  *   DELETE /templates/:id       delete a template (comms:publish)
@@ -323,9 +323,65 @@ async function allowance(req, res) {
   }
 }
 
+/** Page size from the query: one of the allowed sizes, else the default. */
+function pageSizeOf(value, allowed, fallback) {
+  const n = parseInt(value, 10);
+  return allowed.includes(n) ? n : fallback;
+}
+const pageOf = (value) => Math.max(parseInt(value, 10) || 1, 1);
+const likeText = (value) => `%${String(value).replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+const searchText = (value) => String(value || '').trim().slice(0, 100);
+const SENT_PAGE_SIZES = [25, 50, 100];
+const RECIPIENT_PAGE_SIZES = [25, 50, 100];
+const RECIPIENT_FILTERS = {
+  sent: "r.status = 'sent'",
+  failed: "r.status = 'failed'",
+  waiting: "r.status IN ('queued', 'sending')",
+  skipped: "r.status = 'skipped'",
+};
+
+/**
+ * Sent emails, newest first, a page at a time. Query: page, page_size (25/50/100), q (subject or sender), around (an
+ * email id: returns the page that holds it, for coming back from that email). total counts the matches, total_all
+ * every email of the festival.
+ */
 async function listMessages(req, res) {
   try {
     const eventId = getEventId(req);
+    const pageSize = pageSizeOf(req.query.page_size, SENT_PAGE_SIZES, SENT_PAGE_SIZES[0]);
+    const q = searchText(req.query.q);
+    const where = ['m.event_id = ?'];
+    const params = [eventId];
+    if (q) {
+      const like = likeText(q);
+      where.push(`(m.subject LIKE ? OR i.name LIKE ? OR o.name LIKE ? OR u.email LIKE ?
+        OR (m.sent_by_admin_id IS NOT NULL AND m.sent_by_user_id IS NULL AND ? LIKE ?))`);
+      params.push(like, like, like, like, FREECOMERS_ADMIN_LABEL, like);
+    }
+    const from = `FROM comms_messages m
+       LEFT JOIN users u ON u.id = m.sent_by_user_id
+       LEFT JOIN individuals i ON i.user_id = u.id
+       LEFT JOIN organizations o ON o.user_id = u.id
+       WHERE ${where.join(' AND ')}`;
+    const [{ total }] = await query(`SELECT COUNT(DISTINCT m.id) AS total ${from}`, params);
+    const [{ totalAll }] = q
+      ? await query('SELECT COUNT(*) AS totalAll FROM comms_messages WHERE event_id = ?', [eventId])
+      : [{ totalAll: total }];
+    const totalPages = Math.max(Math.ceil(Number(total) / pageSize), 1);
+
+    let page = pageOf(req.query.page);
+    const around = parseInt(req.query.around, 10);
+    if (around && !q) {
+      const [hit] = await query(
+        'SELECT (SELECT COUNT(*) FROM comms_messages n WHERE n.event_id = m.event_id AND n.id > m.id) AS newer FROM comms_messages m WHERE m.id = ? AND m.event_id = ?',
+        [around, eventId]
+      );
+      if (hit) page = Math.floor(Number(hit.newer) / pageSize) + 1;
+    }
+    page = Math.min(page, totalPages);
+    const offset = (page - 1) * pageSize;
+
+    // page_size and offset are whole numbers checked above (placeholders aren't reliable for LIMIT with execute)
     const rows = await query(
       `SELECT m.id, m.subject, m.status, m.recipient_count, m.groups_json, m.reply_to, m.created_at, m.finished_at, ${SENDER}, ${COUNTS},
               (SELECT COUNT(*) FROM comms_attachments a WHERE a.message_id = m.id) AS attachment_count
@@ -334,19 +390,31 @@ async function listMessages(req, res) {
        LEFT JOIN users u ON u.id = m.sent_by_user_id
        LEFT JOIN individuals i ON i.user_id = u.id
        LEFT JOIN organizations o ON o.user_id = u.id
-       WHERE m.event_id = ?
+       WHERE ${where.join(' AND ')}
        GROUP BY m.id
        ORDER BY m.id DESC
-       LIMIT 200`,
-      [FREECOMERS_ADMIN_LABEL, eventId]
+       LIMIT ${pageSize} OFFSET ${offset}`,
+      [FREECOMERS_ADMIN_LABEL, ...params]
     );
-    res.json({ messages: rows.map(shapeMessage) });
+    res.json({
+      messages: rows.map(shapeMessage),
+      page,
+      page_size: pageSize,
+      total: Number(total),
+      total_all: Number(totalAll),
+      total_pages: totalPages,
+    });
   } catch (err) {
     console.error('[Comms] listMessages:', err.message);
     res.status(500).json({ error: 'Could not load sent emails.' });
   }
 }
 
+/**
+ * One email with its attachments and a page of its recipients (failed and unsubscribed first). Query: page, page_size
+ * (25/50/100, default 50), status (sent / failed / waiting / skipped), q (name or address). The message's counts always
+ * cover every recipient; recipients_total counts the matches.
+ */
 async function getMessage(req, res) {
   try {
     const eventId = getEventId(req);
@@ -364,12 +432,36 @@ async function getMessage(req, res) {
       [FREECOMERS_ADMIN_LABEL, id, eventId]
     );
     if (!rows.length) return res.status(404).json({ error: 'Email not found.' });
+
+    const pageSize = pageSizeOf(req.query.page_size, RECIPIENT_PAGE_SIZES, 50);
+    const where = ['r.message_id = ?'];
+    const params = [id];
+    if (RECIPIENT_FILTERS[req.query.status]) where.push(RECIPIENT_FILTERS[req.query.status]);
+    const q = searchText(req.query.q);
+    if (q) {
+      const like = likeText(q);
+      where.push('(r.email LIKE ? OR r.name LIKE ?)');
+      params.push(like, like);
+    }
+    const [{ total }] = await query(`SELECT COUNT(*) AS total FROM comms_recipients r WHERE ${where.join(' AND ')}`, params);
+    const totalPages = Math.max(Math.ceil(Number(total) / pageSize), 1);
+    const page = Math.min(pageOf(req.query.page), totalPages);
     const recipients = await query(
-      `SELECT email, name, roles, status, error, sent_at FROM comms_recipients WHERE message_id = ? ORDER BY (status = 'failed') DESC, (status = 'skipped') DESC, id`,
-      [id]
+      `SELECT r.email, r.name, r.roles, r.status, r.error, r.sent_at FROM comms_recipients r
+       WHERE ${where.join(' AND ')}
+       ORDER BY (r.status = 'failed') DESC, (r.status = 'skipped') DESC, r.id
+       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+      params
     );
     const attachments = await files.listForMessage(id);
-    res.json({ message: { ...shapeMessage(rows[0]), body: rows[0].body_text, body_html: rows[0].body_html || null, attachments }, recipients });
+    res.json({
+      message: { ...shapeMessage(rows[0]), body: rows[0].body_text, body_html: rows[0].body_html || null, attachments },
+      recipients,
+      page,
+      page_size: pageSize,
+      recipients_total: Number(total),
+      total_pages: totalPages,
+    });
   } catch (err) {
     console.error('[Comms] getMessage:', err.message);
     res.status(500).json({ error: 'Could not load the email.' });

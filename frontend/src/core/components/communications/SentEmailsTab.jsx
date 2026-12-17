@@ -3,14 +3,17 @@
  *
  * The dashboard's Sent list (default export): every email the festival sent, with subject, status, recipients, when
  * and who sent it. SentEmailDetail: one email on its own page, with the message and each recipient's status (with the
- * mail server's reason for failures). Both refresh every few seconds while an email is still sending.
+ * mail server's reason for failures). Both refresh every few seconds while an email is still sending. Both lists come a
+ * page at a time from the server, which also does the search and the status filter (so they cover every email and
+ * every recipient); the rows-per-page choice is remembered in this browser.
  * API: GET /api/comms/messages(/:id).
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import { ArrowBackIcon, ContentCopyIcon, DescriptionIcon, SearchIcon } from '../common/Icons';
 import { StatusChip } from '../common/PageParts';
+import Pagination from '../common/Pagination';
 
 const fmt = (n) => new Intl.NumberFormat('en-IN').format(n || 0);
 const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
@@ -28,6 +31,62 @@ const fitFrame = (e) => {
 };
 const messageDoc = (html) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;padding:14px 16px;font:14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#27272a;background:#fff}img{max-width:100%;height:auto}a{color:#2563eb}h2,h3{margin:0 0 10px}p{margin:0 0 12px}</style></head><body>${html}</body></html>`;
 const GROUP_NAMES = { delegates: 'delegates', filmmakers: 'filmmakers', jury: 'jury', team: 'team' };
+const PAGE_SIZES = [25, 50, 100];
+const SEARCH_DELAY_MS = 300;
+
+/** Rows per page, remembered per list in this browser. */
+function useRowsPerPage(key, fallback) {
+  const [size, setSize] = useState(() => {
+    try {
+      const n = Number(localStorage.getItem(key));
+      return PAGE_SIZES.includes(n) ? n : fallback;
+    } catch { return fallback; }
+  });
+  const change = useCallback((n) => {
+    setSize(n);
+    try { localStorage.setItem(key, String(n)); } catch { /* storage unavailable */ }
+  }, [key]);
+  return [size, change];
+}
+
+/**
+ * A search box's text (q) and the search actually run (search), which follows q once typing stops; onSettle runs then
+ * too (to go back to page 1).
+ */
+function useSearch(onSettle) {
+  const [q, setQ] = useState('');
+  const [search, setSearch] = useState('');
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const change = (text) => {
+    setQ(text);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { setSearch(text.trim()); onSettle(); }, SEARCH_DELAY_MS);
+  };
+  return [q, search, change];
+}
+
+/** "Showing 26–50 of 130", rows per page, and the pager. Hidden when nothing is listed. */
+function PagerBar({ page, pageSize, total, totalPages, onPage, onPageSize, noun }) {
+  if (!total) return null;
+  const first = (page - 1) * pageSize + 1;
+  return (
+    <div className="fc-pg-bar">
+      <div className="fc-pg-bar-left">
+        <span className="fc-pg-summary">
+          Showing <strong>{fmt(first)}</strong>–<strong>{fmt(Math.min(page * pageSize, total))}</strong> of <strong>{fmt(total)}</strong> {noun}
+        </span>
+        <label className="fc-pg-size">
+          Rows per page
+          <select value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
+            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      </div>
+      <Pagination page={page} totalPages={totalPages} onChange={onPage} />
+    </div>
+  );
+}
 
 function statusOf(m) {
   if (m.status === 'sending') return { tone: 'info', label: `Sending · ${fmt(m.sent_count + m.failed_count)} of ${fmt(m.recipient_count)}` };
@@ -49,11 +108,28 @@ export function SentEmailDetail({ id, onBack, onUseAgain }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
-  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [q, search, setQ] = useSearch(() => setPage(1));
+  const [pageSize, savePageSize] = useRowsPerPage('fc_comms_recipients_page_size', 50);
+  // A new filter or page size starts again at page 1
+  const pickFilter = (f) => { setFilter(f); setPage(1); };
+  const setPageSize = (n) => { savePageSize(n); setPage(1); };
 
-  const load = useCallback(() => api.get(`/comms/messages/${id}`)
-    .then((r) => { setData(r.data); setError(''); })
-    .catch((err) => setError(err?.response?.data?.error || 'Could not load the email.')), [id]);
+  // Only the latest request may show its rows (a slower, older answer is dropped)
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const n = ++latest.current;
+    return api.get(`/comms/messages/${id}`, {
+      params: { page, page_size: pageSize, ...(filter !== 'all' ? { status: filter } : {}), ...(search ? { q: search } : {}) },
+    })
+      .then((r) => {
+        if (n !== latest.current) return;
+        setData(r.data);
+        setError('');
+        if (r.data.page && r.data.page !== page) setPage(r.data.page);
+      })
+      .catch((err) => { if (n === latest.current) setError(err?.response?.data?.error || 'Could not load the email.'); });
+  }, [id, page, pageSize, filter, search]);
 
   useEffect(() => { load(); }, [load]);
   const sending = data?.message?.status === 'sending';
@@ -63,11 +139,7 @@ export function SentEmailDetail({ id, onBack, onUseAgain }) {
     return () => clearInterval(t);
   }, [sending, load]);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (data?.recipients || []).filter((r) => (filter === 'all' || r.status === filter || (filter === 'waiting' && (r.status === 'queued' || r.status === 'sending')))
-      && (!needle || r.email.includes(needle) || (r.name || '').toLowerCase().includes(needle)));
-  }, [data, filter, q]);
+  const rows = data?.recipients || [];
 
   if (error) return <div><button type="button" className="fc-sched-link" onClick={onBack}><ArrowBackIcon size={14} /> Communications</button><p className="fc-comms-empty">{error}</p></div>;
   if (!data) return <p className="fc-comms-empty">Loading…</p>;
@@ -117,7 +189,7 @@ export function SentEmailDetail({ id, onBack, onUseAgain }) {
         <p className="fc-comms-label">Recipients <span>{fmt(m.recipient_count + m.skipped_count)}</span></p>
         <div className="fc-comms-chips fc-mail-filter" role="group" aria-label="Show">
           {filters.map((f) => (
-            <button key={f.id} type="button" aria-pressed={filter === f.id} className={`fc-comms-chip ${filter === f.id ? 'is-active' : ''}`} onClick={() => setFilter(f.id)}>
+            <button key={f.id} type="button" aria-pressed={filter === f.id} className={`fc-comms-chip ${filter === f.id ? 'is-active' : ''}`} onClick={() => pickFilter(f.id)}>
               {f.label} <span>{fmt(f.count)}</span>
             </button>
           ))}
@@ -128,7 +200,7 @@ export function SentEmailDetail({ id, onBack, onUseAgain }) {
         </label>
       </div>
 
-      {rows.length === 0 ? <p className="fc-comms-empty">Nobody here.</p> : (
+      {rows.length === 0 ? <p className="fc-comms-empty">{search ? `Nobody matches "${search}".` : 'Nobody here.'}</p> : (
         <div className="fc-mail-table-wrap">
           <table className="fc-mail-table">
             <thead><tr><th>Recipient</th><th>Who</th><th>Status</th></tr></thead>
@@ -151,6 +223,15 @@ export function SentEmailDetail({ id, onBack, onUseAgain }) {
           </table>
         </div>
       )}
+      <PagerBar
+        page={data.page || 1}
+        pageSize={data.page_size || pageSize}
+        total={data.recipients_total ?? rows.length}
+        totalPages={data.total_pages || 1}
+        onPage={setPage}
+        onPageSize={setPageSize}
+        noun="recipients"
+      />
     </div>
   );
 }
@@ -160,16 +241,36 @@ export function SentEmailDetail({ id, onBack, onUseAgain }) {
  * the email the user just came back from (and scrolls it into view). onOpen(id) opens one.
  */
 export default function SentEmailsTab({ highlightId, onOpen }) {
-  const [messages, setMessages] = useState(null);
+  const [list, setList] = useState(null);
   const [error, setError] = useState('');
-  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [q, search, setQ] = useSearch(() => setPage(1));
+  const [pageSize, savePageSize] = useRowsPerPage('fc_comms_sent_page_size', 25);
+  const setPageSize = (n) => { savePageSize(n); setPage(1); };
   const highlightRow = useRef(null);
+  // The first load opens the page that holds the email the user came back from
+  const aroundRef = useRef(highlightId || null);
 
-  const load = useCallback(() => api.get('/comms/messages')
-    .then((r) => { setMessages(r.data.messages || []); setError(''); })
-    .catch((err) => setError(err?.response?.data?.error || 'Could not load sent emails.')), []);
+  // Only the latest request may show its rows (a slower, older answer is dropped)
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const n = ++latest.current;
+    const around = aroundRef.current;
+    return api.get('/comms/messages', {
+      params: { page, page_size: pageSize, ...(search ? { q: search } : {}), ...(around && !search ? { around } : {}) },
+    })
+      .then((r) => {
+        if (n !== latest.current) return;
+        aroundRef.current = null;
+        setList(r.data);
+        setError('');
+        if (r.data.page && r.data.page !== page) setPage(r.data.page);
+      })
+      .catch((err) => { if (n === latest.current) setError(err?.response?.data?.error || 'Could not load sent emails.'); });
+  }, [page, pageSize, search]);
 
   useEffect(() => { load(); }, [load]);
+  const messages = list?.messages || null;
   const anySending = (messages || []).some((m) => m.status === 'sending');
   useEffect(() => {
     if (!anySending) return undefined;
@@ -183,16 +284,14 @@ export default function SentEmailsTab({ highlightId, onOpen }) {
     if (loaded && highlightId) highlightRow.current?.scrollIntoView({ block: 'center' });
   }, [loaded, highlightId]);
 
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (messages || []).filter((m) => !needle || (m.subject || '').toLowerCase().includes(needle) || (m.sent_by || '').toLowerCase().includes(needle));
-  }, [messages, q]);
+  const shown = messages || [];
+  const totalAll = list?.total_all ?? 0;
 
   return (
     <section className="fc-comms-section" aria-labelledby="fc-comms-sent-h">
       <div className="fc-comms-section-head">
-        <h2 id="fc-comms-sent-h" className="fc-comms-section-title">Sent {messages && <span>{fmt(messages.length)} {messages.length === 1 ? 'email' : 'emails'}</span>}</h2>
-        {messages?.length > 0 && (
+        <h2 id="fc-comms-sent-h" className="fc-comms-section-title">Sent {list && <span>{fmt(totalAll)} {totalAll === 1 ? 'email' : 'emails'}</span>}</h2>
+        {totalAll > 0 && (
           <label className="fc-mail-search-box fc-mail-search-small fc-comms-sent-search">
             <SearchIcon size={14} />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a sent email" aria-label="Find a sent email" />
@@ -201,8 +300,8 @@ export default function SentEmailsTab({ highlightId, onOpen }) {
       </div>
       {error && <p className="fc-comms-empty">{error}</p>}
       {!error && !messages && <p className="fc-comms-empty">Loading…</p>}
-      {!error && messages && !messages.length && <p className="fc-comms-empty">No emails sent yet. Use New email to write one.</p>}
-      {!error && messages?.length > 0 && !shown.length && <p className="fc-comms-empty">No sent email matches "{q.trim()}".</p>}
+      {!error && list && !totalAll && <p className="fc-comms-empty">No emails sent yet. Use New email to write one.</p>}
+      {!error && totalAll > 0 && !shown.length && <p className="fc-comms-empty">No sent email matches "{search}".</p>}
       {shown.length > 0 && (
         <div className="fc-mail-table-wrap">
           <table className="fc-mail-table fc-mail-sent-table">
@@ -233,6 +332,17 @@ export default function SentEmailsTab({ highlightId, onOpen }) {
             </tbody>
           </table>
         </div>
+      )}
+      {list && (
+        <PagerBar
+          page={list.page || 1}
+          pageSize={list.page_size || pageSize}
+          total={list.total ?? shown.length}
+          totalPages={list.total_pages || 1}
+          onPage={setPage}
+          onPageSize={setPageSize}
+          noun="emails"
+        />
       )}
     </section>
   );
