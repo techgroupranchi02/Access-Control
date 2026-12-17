@@ -89,6 +89,7 @@ commsRouter.get('/groups', requirePermission('comms:view'), commsController.list
 commsRouter.post('/messages/preview', requirePermission('comms:view'), commsController.preview);
 commsRouter.post('/messages/test', requirePermission('comms:publish'), commsController.sendTest);
 commsRouter.post('/messages', requirePermission('comms:publish'), commsController.send);
+commsRouter.get('/allowance', requirePermission('comms:view'), commsController.allowance);
 commsRouter.get('/messages', requirePermission('comms:view'), commsController.listMessages);
 commsRouter.get('/messages/:id', requirePermission('comms:view'), commsController.getMessage);
 commsRouter.get('/templates', requirePermission('comms:publish'), commsController.listTemplates);

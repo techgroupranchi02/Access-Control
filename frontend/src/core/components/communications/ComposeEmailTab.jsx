@@ -3,8 +3,9 @@
  *
  * Pick recipients (search the festival's contacts, add whole groups, or type / paste any address), write a subject
  * and a formatted message (RichTextEditor), attach files, preview it, send a test to yourself, then send. Each person
- * gets their own copy; the server sends them in the background (Sent tab shows progress). Saved templates fill in
- * the subject and message (ADR 0012 Amendment 3).
+ * gets their own copy; the server sends them in the background (the dashboard's Sent list shows progress). This is its
+ * own page, opened from the dashboard's New email button. The template tiles at the top fill in the subject and message
+ * (ADR 0012 Amendment 3); startTemplateId (the dashboard's "Use template") picks one as the page opens.
  * Attachments upload in pieces (the proxy refuses requests over 1 MB): POST /attachments, then /attachments/:id/chunk.
  * API: /api/comms (contacts, groups, contacts/lookup, messages/preview, messages/test, messages, templates, attachments).
  */
@@ -12,7 +13,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../services/api';
 import { notify, confirmAction, promptText } from '../common/AppDialogs';
-import { CloseIcon, DeleteIcon, DescriptionIcon, ExpandMoreIcon, MailIcon, SaveIcon, SearchIcon, UploadFileIcon, VisibilityIcon, WarningIcon } from '../common/Icons';
+import { CloseIcon, DescriptionIcon, MailIcon, SaveIcon, SearchIcon, UploadFileIcon, VisibilityIcon, WarningIcon } from '../common/Icons';
 // The editor (TipTap) loads only when New email opens, not with every page
 const RichTextEditor = lazy(() => import('./RichTextEditor'));
 
@@ -47,7 +48,7 @@ function newToken() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
+export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed, startTemplateId, onTemplateUsed }) {
   const [groups, setGroups] = useState([]);
   const [pickedGroups, setPickedGroups] = useState([]);
   const [people, setPeople] = useState([]); // [{ email, name, roles, linked }]
@@ -62,21 +63,38 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
   const [subject, setSubject] = useState(() => initialDraft?.subject || '');
   const [html, setHtml] = useState(() => initialDraft?.html || '');
   const [htmlEmpty, setHtmlEmpty] = useState(() => !initialDraft?.html);
-  const [templates, setTemplates] = useState([]);
-  const [tplOpen, setTplOpen] = useState(false);
+  const [templates, setTemplates] = useState(null);
+  const [pickedTpl, setPickedTpl] = useState(null); // id of the template the subject and message came from
   const [files, setFiles] = useState([]); // [{ key, id, name, size, sent (bytes), status: 'uploading' | 'done' | 'error', error }]
   const [limits, setLimits] = useState(null); // { max_files, max_bytes, chunk_bytes, types }
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(''); // '', 'test', 'send', 'preview', 'paste'
   const [unlinkedCap, setUnlinkedCap] = useState(null); // { limit, remaining }: addresses not linked to the festival, per day
   const searchWrap = useRef(null);
-  const tplWrap = useRef(null);
   const fileInput = useRef(null);
   const cancelled = useRef(new Set()); // keys of uploads removed while uploading
+  const startTpl = useRef(startTemplateId); // read once, when the templates arrive
+  const onTemplateUsedRef = useRef(onTemplateUsed);
 
   useEffect(() => {
     api.get('/comms/groups').then((r) => setGroups(r.data.groups || [])).catch((err) => notify(errorOf(err, 'Could not load the groups.'), { tone: 'danger' }));
-    api.get('/comms/templates').then((r) => setTemplates(r.data.templates || [])).catch(() => {});
+    api.get('/comms/templates').then((r) => {
+      const list = r.data.templates || [];
+      setTemplates(list);
+      // The dashboard's "Use template": fill that template in (the page has just opened, so nothing is lost)
+      const startId = startTpl.current;
+      if (!startId) return;
+      const t = list.find((x) => x.id === startId);
+      if (t) {
+        setSubject(t.subject || '');
+        setHtml(t.body_html || '');
+        setHtmlEmpty(!t.body_html);
+        setPickedTpl(t.id);
+      } else {
+        notify('That template no longer exists.', { tone: 'danger' });
+      }
+      onTemplateUsedRef.current?.();
+    }).catch(() => setTemplates([]));
     api.get('/comms/attachments/limits').then((r) => setLimits(r.data)).catch(() => {});
   }, []);
 
@@ -86,14 +104,6 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
     notify('Subject and message copied from the sent email. Add the recipients; attachments need adding again.');
     onDraftUsed?.();
   }, [initialDraft, onDraftUsed]);
-
-  // Close the templates menu when clicking elsewhere
-  useEffect(() => {
-    if (!tplOpen) return undefined;
-    const onDoc = (e) => { if (tplWrap.current && !tplWrap.current.contains(e.target)) setTplOpen(false); };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [tplOpen]);
 
   // Search as you type (debounced). Results show only for 2+ characters (see the list below).
   const onSearch = (value) => {
@@ -183,38 +193,33 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
   };
 
   // ── Templates ──
+  // t null: Blank email (clears the subject and message)
   const applyTemplate = async (t) => {
-    setTplOpen(false);
-    if ((subject.trim() || hasMessage) && !(await confirmAction(`Replace the subject and message with the template "${t.name}"?`, { title: 'Use template', confirmLabel: 'Replace' }))) return;
-    setSubject(t.subject || '');
-    setHtml(t.body_html || '');
-    setHtmlEmpty(!t.body_html);
+    if ((t ? t.id : null) === pickedTpl && t) return;
+    if ((subject.trim() || hasMessage) && !(await confirmAction(
+      t ? `Replace the subject and message with the template "${t.name}"?` : 'Clear the subject and message?',
+      { title: t ? 'Use template' : 'Blank email', confirmLabel: t ? 'Replace' : 'Clear' }
+    ))) return;
+    setSubject(t?.subject || '');
+    setHtml(t?.body_html || '');
+    setHtmlEmpty(!t?.body_html);
+    setPickedTpl(t ? t.id : null);
+    setPreview(null);
   };
 
   const saveTemplate = async () => {
-    setTplOpen(false);
     const name = await promptText('Name for this template', subject.trim().slice(0, 100), { title: 'Save as template', confirmLabel: 'Save', multiline: false });
     const n = String(name || '').replace(/\s+/g, ' ').trim();
     if (!n) return;
-    if (templates.some((t) => t.name.toLowerCase() === n.toLowerCase())
+    if ((templates || []).some((t) => t.name.toLowerCase() === n.toLowerCase())
       && !(await confirmAction(`A template called "${n}" already exists. Replace it?`, { title: 'Replace template', confirmLabel: 'Replace' }))) return;
     try {
       const r = await api.post('/comms/templates', { name: n, subject: subject.trim(), body_html: html });
-      setTemplates((cur) => [...cur.filter((t) => t.id !== r.data.template.id), r.data.template].sort((a, b) => a.name.localeCompare(b.name)));
+      setTemplates((cur) => [...(cur || []).filter((t) => t.id !== r.data.template.id), r.data.template].sort((a, b) => a.name.localeCompare(b.name)));
+      setPickedTpl(r.data.template.id);
       notify(r.data.replaced ? `Template "${n}" updated.` : `Template "${n}" saved.`);
     } catch (err) {
       notify(errorOf(err, 'Could not save the template.'), { tone: 'danger' });
-    }
-  };
-
-  const deleteTemplate = async (t) => {
-    if (!(await confirmAction(`Delete the template "${t.name}"? Emails already sent aren't affected.`, { title: 'Delete template', confirmLabel: 'Delete', danger: true }))) return;
-    try {
-      await api.delete(`/comms/templates/${t.id}`);
-      setTemplates((cur) => cur.filter((x) => x.id !== t.id));
-      notify(`Template "${t.name}" deleted.`);
-    } catch (err) {
-      notify(errorOf(err, 'Could not delete the template.'), { tone: 'danger' });
     }
   };
 
@@ -313,7 +318,7 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
       if (!ok) return;
       const r = await api.post('/comms/messages', { ...payload, client_token: newToken() });
       notify(`Sending to ${fmt(r.data.recipient_count)} ${r.data.recipient_count === 1 ? 'person' : 'people'}. Progress is in Sent.`);
-      setPickedGroups([]); setPeople([]); setSubject(''); setHtml(''); setHtmlEmpty(true); setFiles([]); setPreview(null); setInvalid([]);
+      setPickedGroups([]); setPeople([]); setSubject(''); setHtml(''); setHtmlEmpty(true); setFiles([]); setPreview(null); setInvalid([]); setPickedTpl(null);
       onSent?.(r.data.id);
     } catch (err) {
       notify(errorOf(err, 'Could not send the email.'), { tone: 'danger' });
@@ -326,11 +331,34 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
   const unlinkedCount = people.filter((p) => !p.linked && !p.unsubscribed).length;
 
   return (
-    <div className="fc-comms-posts">
-      <section className="fc-comms-compose fc-mail-compose" aria-label="New email">
-        <h2 className="fc-comms-h">New email</h2>
+    <div className="fc-mail-compose fc-mail-compose-page">
+      {templates?.length > 0 && (
+        <section className="fc-comms-card" aria-labelledby="fc-compose-tpl-h">
+          <div className="fc-comms-section-head">
+            <h2 id="fc-compose-tpl-h" className="fc-comms-card-title">Start from a template</h2>
+            <p className="fc-comms-section-hint">Fills in the subject and message below</p>
+          </div>
+          <ul className="fc-tpl-pick" aria-label="Templates">
+            <li>
+              <button type="button" className={`fc-tpl-pick-btn ${pickedTpl === null ? 'is-active' : ''}`} aria-pressed={pickedTpl === null} onClick={() => applyTemplate(null)}>
+                <span className="fc-tpl-name">Blank email</span>
+                <span className="fc-tpl-date">Start empty</span>
+              </button>
+            </li>
+            {templates.map((t) => (
+              <li key={t.id}>
+                <button type="button" className={`fc-tpl-pick-btn ${pickedTpl === t.id ? 'is-active' : ''}`} aria-pressed={pickedTpl === t.id} onClick={() => applyTemplate(t)} title={t.subject || t.name}>
+                  <span className="fc-tpl-name">{t.name}</span>
+                  <span className="fc-tpl-date">{t.subject || 'No subject'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-        <p className="fc-comms-label">To</p>
+      <section className="fc-comms-card" aria-labelledby="fc-compose-to-h">
+        <h2 id="fc-compose-to-h" className="fc-comms-card-title">To</h2>
         <div className="fc-comms-chips" role="group" aria-label="Add a group">
           {groups.map((g) => (
             <button
@@ -418,31 +446,10 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
             : <span>Add a group, search for people or type addresses.</span>}
         </p>
 
-        <div className="fc-mail-tpl-row">
-          <div className="fc-mail-tpl" ref={tplWrap}>
-            <button type="button" className="fc-sched-quiet-btn" aria-haspopup="menu" aria-expanded={tplOpen} onClick={() => setTplOpen((v) => !v)}>
-              <DescriptionIcon size={15} /> Templates <ExpandMoreIcon size={15} />
-            </button>
-            {tplOpen && (
-              <div className="fc-mail-tpl-menu" role="menu" aria-label="Templates">
-                {templates.length === 0 && <p className="fc-mail-tpl-empty">No saved templates yet. Write an email and choose Save as template.</p>}
-                {templates.map((t) => (
-                  <div key={t.id} className="fc-mail-tpl-item">
-                    <button type="button" role="menuitem" className="fc-mail-tpl-use" onClick={() => applyTemplate(t)} title={t.subject || t.name}>
-                      <span className="fc-mail-tpl-name">{t.name}</span>
-                      {t.subject && <span className="fc-mail-tpl-subject">{t.subject}</span>}
-                    </button>
-                    <button type="button" className="fc-mail-person-x" onClick={() => deleteTemplate(t)} aria-label={`Delete template ${t.name}`} title="Delete template"><DeleteIcon size={14} /></button>
-                  </div>
-                ))}
-                <button type="button" role="menuitem" className="fc-mail-tpl-save" onClick={saveTemplate} disabled={!hasMessage}>
-                  <SaveIcon size={15} /> Save as template
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+      </section>
 
+      <section className="fc-comms-card" aria-labelledby="fc-compose-msg-h">
+        <h2 id="fc-compose-msg-h" className="fc-comms-card-title">Message</h2>
         <input className="fc-comms-title-input" type="text" placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} aria-label="Subject" />
         <Suspense fallback={<div className="fc-rte"><p className="fc-mail-hint fc-rte-loading">Loading the editor…</p></div>}>
           <RichTextEditor value={html} onChange={onEditor} placeholder="Hi {{name}}, write your message…" />
@@ -471,6 +478,8 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
           )}
         </div>
 
+      </section>
+
         {preview && (
           <div className="fc-mail-preview" aria-label="Preview">
             <p className="fc-mail-preview-head">
@@ -482,7 +491,10 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
           </div>
         )}
 
-        <div className="fc-comms-compose-actions">
+        <div className="fc-comms-card fc-comms-compose-actions">
+          <button type="button" className="fc-sched-quiet-btn fc-compose-save-tpl" onClick={saveTemplate} disabled={!hasMessage}>
+            <SaveIcon size={15} /> Save as template
+          </button>
           <button type="button" className="fc-sched-quiet-btn" onClick={showPreview} disabled={!preview && (!hasMessage || busy === 'preview')}>
             <VisibilityIcon size={15} /> {preview ? 'Hide preview' : 'Preview'}
           </button>
@@ -493,7 +505,6 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed }) {
             {busy === 'send' ? 'Sending…' : uploading ? 'Uploading files…' : 'Send'}
           </button>
         </div>
-      </section>
     </div>
   );
 }

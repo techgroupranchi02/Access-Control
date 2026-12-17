@@ -299,6 +299,25 @@ function shapeMessage(m) {
   };
 }
 
+/**
+ * How many more emails this festival can send in the next 24 hours: the tighter of the per-festival and all-festivals
+ * caps (ADR 0012 Amendment 2), for the page header. limit and left are null when neither cap is set.
+ */
+async function allowance(req, res) {
+  try {
+    const used = await usedToday(query, getEventId(req));
+    const { dailyLimitTotal: total, dailyLimitPerEvent: festival, maxRecipientsPerMessage: perEmail } = env.comms;
+    const caps = [];
+    if (festival) caps.push({ limit: festival, left: Math.max(festival - used.festival, 0) });
+    if (total) caps.push({ limit: total, left: Math.max(total - used.total, 0) });
+    const tightest = caps.sort((a, b) => a.left - b.left)[0] || { limit: null, left: null };
+    res.json({ ...tightest, per_email: perEmail });
+  } catch (err) {
+    console.error('[Comms] allowance:', err.message);
+    res.status(500).json({ error: 'Could not load the daily limit.' });
+  }
+}
+
 async function listMessages(req, res) {
   try {
     const eventId = getEventId(req);
@@ -538,7 +557,7 @@ async function resubscribe(req, res) {
 }
 
 module.exports = {
-  searchContacts, listGroups, lookup, preview, sendTest, send, listMessages, getMessage,
+  searchContacts, listGroups, lookup, preview, sendTest, send, listMessages, getMessage, allowance,
   listTemplates, saveTemplate, deleteTemplate, attachmentLimits, startAttachment, attachmentChunk, deleteAttachment,
   unsubscribePage, unsubscribe, resubscribe,
 };
