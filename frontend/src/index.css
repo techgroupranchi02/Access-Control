@@ -15526,6 +15526,15 @@ body:not(.dark-theme):not([data-theme="dark"]) .fc-console-auth-disclaimer stron
     margin-bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
+  /* The scrolling area fills the frame exactly. At 100vh it was taller than the 100dvh frame by the toolbar's
+     height, so the frame scrolled too: the top bar went out of view and the bottom of each page (pagers, last rows)
+     sat behind the toolbar. */
+  .fc-main-viewport { height: 100% !important; }
+  .fc-app-layout { overflow: hidden !important; }
+  /* The frame sets the page's height; a 100vh minimum let the whole page scroll by the toolbar's height */
+  body, #root { min-height: 0 !important; }
+  /* Dialog backdrops use the visible height (top and bottom 0), so tall dialogs aren't cut off behind the toolbar */
+  .fc-modal-overlay { height: auto !important; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -15689,7 +15698,6 @@ body:not(.dark-theme):not([data-theme="dark"]) .fc-console-auth-disclaimer stron
 /* ──────────────────────────────────────────────────────────────
    Team → Add Team Member page (/team/add): steps on the left, sticky summary on the right
    ────────────────────────────────────────────────────────────── */
-.fc-team-add-page { max-width: 1180px; }
 .fc-team-add-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--fc-text-secondary); margin-bottom: 16px; }
 .fc-team-add-crumbs a { color: var(--fc-text-secondary); text-decoration: none; }
 .fc-team-add-crumbs a:hover { color: var(--fc-text-main); text-decoration: underline; }
@@ -16494,7 +16502,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 }
 
 /* ── Settings › Badges & Passes (PassTemplatesPage / PassTemplateEditor, ADR 0005) ── */
-.fc-pt-page { max-width: 1280px; margin: 0 auto; padding-bottom: 80px; }
+.fc-pt-page { padding-bottom: 80px; }
 .fc-pt-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--fc-text-secondary); margin-bottom: 16px; }
 .fc-pt-crumbs a { color: var(--fc-text-secondary); text-decoration: none; }
 .fc-pt-crumbs a:hover { color: var(--fc-text-main); }
@@ -17726,7 +17734,6 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-board-move.is-danger:hover { background: var(--fc-danger-bg); }
 
 /* Composer: borderless inputs on a hairline */
-.fc-comms-compose { max-width: 860px; }
 .fc-comms-title-input, .fc-comms-body-input { display: block; width: 100%; box-sizing: border-box; border: none; border-bottom: 1px solid var(--fc-border); border-radius: 0; background: transparent; font-family: var(--fc-font-family); color: var(--fc-text-main); outline: none; transition: border-color .15s; }
 .fc-comms-title-input { padding: 8px 0; font-size: 1.0625rem; font-weight: 600; }
 .fc-comms-body-input { margin-top: 6px; padding: 10px 0; font-size: 0.875rem; line-height: 1.6; resize: vertical; }
@@ -17749,7 +17756,6 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-comms-chip:disabled { opacity: .5; cursor: default; }
 
 /* Communications › New email / Sent (ADR 0012) */
-.fc-mail-compose { max-width: 860px; }
 .fc-mail-search { position: relative; margin-bottom: 10px; }
 .fc-mail-search-box { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); color: var(--fc-text-muted); }
 .fc-mail-search-box:focus-within { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
@@ -17791,7 +17797,6 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-preview-frame { display: block; width: 100%; height: 460px; border: none; }
 .fc-mail-row-title { padding: 0; border: none; background: none; text-align: left; font-family: var(--fc-font-family); font-size: 0.9375rem; font-weight: 600; color: var(--fc-text-main); cursor: pointer; }
 .fc-mail-row-title:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); border-radius: 4px; }
-.fc-mail-detail { max-width: 1100px; }
 .fc-mail-detail .fc-sched-link { display: inline-flex; align-items: center; gap: 4px; }
 .fc-mail-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .fc-mail-detail-head .fc-sched-quiet-btn { display: inline-flex; align-items: center; gap: 6px; }
@@ -17847,13 +17852,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-file.is-error .fc-mail-file-size { color: var(--fc-danger-text, var(--fc-warning-text)); }
 .fc-mail-body-frame { display: block; width: 100%; height: 320px; margin: 14px 0 12px; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: #fff; }
 .fc-mail-detail .fc-mail-file-list { margin: 0 0 22px; }
-/* Phones: one recipient per card instead of a three-column table */
 @media (max-width: 640px) {
-  .fc-mail-table thead { display: none; }
-  .fc-mail-table, .fc-mail-table tbody, .fc-mail-table tr, .fc-mail-table td { display: block; width: 100%; box-sizing: border-box; }
-  .fc-mail-table tr { padding: 10px 0; border-bottom: 1px solid var(--fc-border-subtle); }
-  .fc-mail-table td { padding: 2px 0; border-bottom: none; }
-  .fc-mail-table td[data-label="Status"] { margin-top: 6px; }
   .fc-mail-detail-head .fc-sched-quiet-btn { width: 100%; justify-content: center; }
 }
 .fc-mail-filter { margin-bottom: 0; }
@@ -17870,7 +17869,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
    pages of their own with a back link (ChatPage.jsx) */
 .fc-comms-new-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .fc-comms-back { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-bottom: 4px; font-weight: 600; }
-.fc-comms-dashboard { display: flex; flex-direction: column; gap: 32px; max-width: 1120px; }
+.fc-comms-dashboard { display: flex; flex-direction: column; gap: 32px; }
 .fc-comms-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fc-comms-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .fc-comms-section-title { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
@@ -17880,7 +17879,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-comms-sent-search { width: 280px; max-width: 100%; }
 
 .fc-tpl-row { display: flex; align-items: stretch; gap: 14px; min-width: 0; }
-.fc-tpl-list { display: flex; flex: 1; min-width: 0; gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.fc-tpl-list { display: flex; flex: 0 1 auto; min-width: 0; gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
 .fc-tpl-tile { display: flex; flex: 0 0 210px; flex-direction: column; gap: 6px; min-height: 172px; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--fc-border); border-radius: 12px; background: var(--fc-surface-card); scroll-snap-align: start; transition: border-color .15s; }
 .fc-tpl-tile:hover { border-color: var(--fc-border-strong); }
 .fc-tpl-tile-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
@@ -17904,13 +17903,14 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-mail-sent-table tr.is-clickable { cursor: pointer; }
 .fc-mail-sent-table tr.is-clickable:hover td { background: var(--fc-surface-hover); }
 .fc-mail-sent-table .fc-mail-row-title { display: block; }
+.fc-mail-phone-meta { display: none; }
 .fc-mail-sent-table tr.is-highlighted td, .fc-mail-sent-table tr.is-highlighted:hover td { background: var(--fc-brand-tint); }
 .fc-mail-sent-table tr.is-highlighted td:first-child { box-shadow: inset 3px 0 0 var(--fc-brand); }
 .fc-mail-lit-note { color: var(--fc-brand); font-weight: 600; }
 .fc-mail-muted { font-size: 0.8125rem; color: var(--fc-text-muted); }
 
 /* New email page: cards for templates, recipients, message and the actions */
-.fc-mail-compose-page { display: flex; flex-direction: column; gap: 16px; max-width: 960px; }
+.fc-mail-compose-page { display: flex; flex-direction: column; gap: 16px; }
 .fc-comms-card { padding: 18px 20px; border: 1px solid var(--fc-border); border-radius: 14px; background: var(--fc-surface-card); }
 .fc-comms-card-title { margin: 0 0 12px; font-size: 0.9375rem; font-weight: 700; color: var(--fc-text-main); }
 .fc-comms-card .fc-comms-section-head { margin-bottom: 12px; }
@@ -17931,15 +17931,45 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
   .fc-comms-sent-search { width: 100%; }
   .fc-comms-card { padding: 16px; }
   .fc-compose-save-tpl { margin-right: 0; }
+}
+/* Phones: each sent email and each recipient is a compact card instead of a table row. Kept after every
+   .fc-mail-table rule above so these win. */
+@media (max-width: 640px) {
+  .fc-mail-table thead { display: none; }
+  .fc-mail-table, .fc-mail-table tbody { display: block; width: 100%; }
+  .fc-mail-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 12px 14px; border-bottom: 1px solid var(--fc-border-subtle); }
+  .fc-mail-table tbody tr:last-child { border-bottom: none; }
+  .fc-mail-table td, .fc-mail-sent-table td { display: block; min-width: 0; padding: 0; border-bottom: none; }
+  /* Sent: subject (with "2 people · 16 Dec, 5:06 pm · Sender" under it) and the status on its right */
+  .fc-mail-sent-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 12px; }
+  .fc-mail-sent-table td[data-label="Subject"] { display: contents; }
+  .fc-mail-sent-table td[data-label="Status"] { grid-column: 2; grid-row: 1; }
+  .fc-mail-sent-table td[data-label="Subject"] .fc-mail-sub { grid-column: 1 / -1; margin-top: 0; }
+  .fc-mail-sent-table td.fc-mail-muted { display: none; }
+  .fc-mail-sent-table .fc-mail-phone-meta { display: block; margin-top: 4px; }
   .fc-mail-sent-table tr.is-highlighted td:first-child { box-shadow: none; }
-  .fc-mail-sent-table tr.is-highlighted { background: var(--fc-brand-tint); }
-  .fc-mail-sent-table td { padding: 3px 14px; border-bottom: none; }
-  .fc-mail-sent-table tr { padding: 10px 0; }
-  .fc-mail-sent-table tbody tr:last-child { border-bottom: none; }
+  .fc-mail-sent-table tr.is-highlighted { background: var(--fc-brand-tint); box-shadow: inset 3px 0 0 var(--fc-brand); }
+  /* Recipients: name and address, who they are, then the status with its time or reason on one line */
+  .fc-mail-detail .fc-mail-table-wrap { border: 1px solid var(--fc-border); border-radius: 12px; background: var(--fc-surface-card); }
+  .fc-mail-detail .fc-mail-table td { flex: 1 1 100%; }
+  .fc-mail-detail .fc-mail-table td[data-label="Who"] { font-size: 0.75rem; }
+  .fc-mail-detail .fc-mail-table td[data-label="Status"] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+  .fc-mail-detail .fc-mail-table td[data-label="Status"] .fc-mail-sub { margin: 0; }
+  .fc-mail-detail .fc-comms-label-row .fc-mail-search-box { width: 100%; box-sizing: border-box; }
+}
+/* Phones: Communications keeps New email on the title's row, at the right (as on wider screens), with the
+   description under both. Only this page: other pages' headers can hold several buttons. */
+@media (max-width: 640px) {
+  .fc-comms-page .fc-ui-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+  .fc-comms-page .fc-ui-header-text { display: contents; }
+  .fc-comms-page .fc-ui-title { grid-column: 1; grid-row: 1; min-width: 0; }
+  .fc-comms-page .fc-ui-meta { grid-column: 1 / -1; grid-row: 2; }
+  .fc-comms-page .fc-ui-header-actions { grid-column: 2; grid-row: 1; }
+  .fc-comms-new-btn { min-height: 40px; padding: 8px 14px; white-space: nowrap; }
 }
 .fc-mail-detail .fc-mail-detail-title { font-size: 1.5rem; }
 
-.fc-comms-rows { list-style: none; margin: 0; padding: 0; max-width: 1100px; }
+.fc-comms-rows { list-style: none; margin: 0; padding: 0; }
 .fc-comms-row { position: relative; display: flex; align-items: flex-start; gap: 16px; margin: 0 -10px; padding: 14px 10px; border-radius: 10px; transition: background-color .15s; }
 .fc-comms-row + .fc-comms-row::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: var(--fc-border-subtle); }
 .fc-comms-row:hover, .fc-comms-row:focus-within { background: var(--fc-surface-hover); }
@@ -18568,7 +18598,6 @@ body.dark-theme select:not([multiple]):not([size]) {
 .fc-disc-summary { margin: 0 0 12px; font-size: 0.875rem; color: var(--fc-text-secondary); }
 .fc-disc-uses-table { overflow-x: auto; }
 /* Coupon form page (/discounts/new, /discounts/:id/edit) */
-.fc-disc-form-page { max-width: 880px; }
 .fc-disc-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 4px 0; border: none; background: none; font-family: var(--fc-font-family); font-size: 0.8125rem; font-weight: 600; color: var(--fc-text-secondary); cursor: pointer; }
 .fc-disc-back:hover { color: var(--fc-brand-text); }
 .fc-disc-back:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); border-radius: 6px; }
