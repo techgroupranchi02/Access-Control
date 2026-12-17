@@ -454,7 +454,7 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed, sta
         <Suspense fallback={<div className="fc-rte"><p className="fc-mail-hint fc-rte-loading">Loading the editor…</p></div>}>
           <RichTextEditor value={html} onChange={onEditor} placeholder="Hi {{name}}, write your message…" />
         </Suspense>
-        <p className="fc-mail-hint">{'{{name}}'} becomes each person's name ("there" when we don't have one); {'{{festival_name}}'} becomes the festival's name. Images are added by web address. Replies go to the festival's support email.</p>
+        <p className="fc-mail-hint">{'{{name}}'} becomes each person's name ("there" when we don't have one); {'{{festival_name}}'} becomes the festival's name. Images are added by web address. Replies, and the test email, go to the festival's email.</p>
 
         <div className="fc-mail-files">
           <input ref={fileInput} type="file" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" onChange={(e) => addFiles(e.target.files)} />
@@ -499,7 +499,7 @@ export default function ComposeEmailTab({ onSent, initialDraft, onDraftUsed, sta
             <VisibilityIcon size={15} /> {preview ? 'Hide preview' : 'Preview'}
           </button>
           <button type="button" className="fc-sched-quiet-btn" onClick={sendTest} disabled={!subject.trim() || !hasMessage || Boolean(busy) || uploading}>
-            {busy === 'test' ? 'Sending test…' : 'Send a test to me'}
+            {busy === 'test' ? 'Sending test…' : 'Send a test to the festival email'}
           </button>
           <button type="button" className="fc-btn-primary" onClick={send} disabled={!canSend}>
             {busy === 'send' ? 'Sending…' : uploading ? 'Uploading files…' : 'Send'}
