@@ -17880,7 +17880,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-comms-sent-search { width: 280px; max-width: 100%; }
 
 .fc-tpl-row { display: flex; align-items: stretch; gap: 14px; min-width: 0; }
-.fc-tpl-list { display: flex; flex: 1; min-width: 0; gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.fc-tpl-list { display: flex; flex: 0 1 auto; min-width: 0; gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
 .fc-tpl-tile { display: flex; flex: 0 0 210px; flex-direction: column; gap: 6px; min-height: 172px; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--fc-border); border-radius: 12px; background: var(--fc-surface-card); scroll-snap-align: start; transition: border-color .15s; }
 .fc-tpl-tile:hover { border-color: var(--fc-border-strong); }
 .fc-tpl-tile-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }

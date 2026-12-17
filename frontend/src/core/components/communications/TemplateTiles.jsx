@@ -2,8 +2,9 @@
  * Communications › Templates on the dashboard (docs/adr/0012-communications-email.md, Amendment 3).
  *
  * The festival's saved templates as tiles in one row, most recently changed first. The row scrolls sideways when there
- * are more than fit, and the New template tile always stays last (pinned at the row's right end). "Use template" opens
- * New email with that template's subject and message; templates are saved from New email (Save as template).
+ * are more than fit. The New template tile always comes last: right after the templates while they fit, and at the
+ * row's right end once the row scrolls. "Use template" opens New email with that template's subject and message;
+ * templates are saved from New email (Save as template).
  * API: GET /api/comms/templates, DELETE /api/comms/templates/:id (Publish Comms).
  */
 
