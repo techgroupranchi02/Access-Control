@@ -15689,7 +15689,6 @@ body:not(.dark-theme):not([data-theme="dark"]) .fc-console-auth-disclaimer stron
 /* ──────────────────────────────────────────────────────────────
    Team → Add Team Member page (/team/add): steps on the left, sticky summary on the right
    ────────────────────────────────────────────────────────────── */
-.fc-team-add-page { max-width: 1180px; }
 .fc-team-add-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--fc-text-secondary); margin-bottom: 16px; }
 .fc-team-add-crumbs a { color: var(--fc-text-secondary); text-decoration: none; }
 .fc-team-add-crumbs a:hover { color: var(--fc-text-main); text-decoration: underline; }
@@ -16494,7 +16493,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 }
 
 /* ── Settings › Badges & Passes (PassTemplatesPage / PassTemplateEditor, ADR 0005) ── */
-.fc-pt-page { max-width: 1280px; margin: 0 auto; padding-bottom: 80px; }
+.fc-pt-page { padding-bottom: 80px; }
 .fc-pt-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--fc-text-secondary); margin-bottom: 16px; }
 .fc-pt-crumbs a { color: var(--fc-text-secondary); text-decoration: none; }
 .fc-pt-crumbs a:hover { color: var(--fc-text-main); }
@@ -17726,7 +17725,6 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-board-move.is-danger:hover { background: var(--fc-danger-bg); }
 
 /* Composer: borderless inputs on a hairline */
-.fc-comms-compose { max-width: 860px; }
 .fc-comms-title-input, .fc-comms-body-input { display: block; width: 100%; box-sizing: border-box; border: none; border-bottom: 1px solid var(--fc-border); border-radius: 0; background: transparent; font-family: var(--fc-font-family); color: var(--fc-text-main); outline: none; transition: border-color .15s; }
 .fc-comms-title-input { padding: 8px 0; font-size: 1.0625rem; font-weight: 600; }
 .fc-comms-body-input { margin-top: 6px; padding: 10px 0; font-size: 0.875rem; line-height: 1.6; resize: vertical; }
@@ -17937,7 +17935,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 }
 .fc-mail-detail .fc-mail-detail-title { font-size: 1.5rem; }
 
-.fc-comms-rows { list-style: none; margin: 0; padding: 0; max-width: 1100px; }
+.fc-comms-rows { list-style: none; margin: 0; padding: 0; }
 .fc-comms-row { position: relative; display: flex; align-items: flex-start; gap: 16px; margin: 0 -10px; padding: 14px 10px; border-radius: 10px; transition: background-color .15s; }
 .fc-comms-row + .fc-comms-row::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: var(--fc-border-subtle); }
 .fc-comms-row:hover, .fc-comms-row:focus-within { background: var(--fc-surface-hover); }
@@ -18566,7 +18564,6 @@ body.dark-theme select:not([multiple]):not([size]) {
 .fc-disc-summary { margin: 0 0 12px; font-size: 0.875rem; color: var(--fc-text-secondary); }
 .fc-disc-uses-table { overflow-x: auto; }
 /* Coupon form page (/discounts/new, /discounts/:id/edit) */
-.fc-disc-form-page { max-width: 880px; }
 .fc-disc-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 4px 0; border: none; background: none; font-family: var(--fc-font-family); font-size: 0.8125rem; font-weight: 600; color: var(--fc-text-secondary); cursor: pointer; }
 .fc-disc-back:hover { color: var(--fc-brand-text); }
 .fc-disc-back:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); border-radius: 6px; }
