@@ -100,16 +100,25 @@ function renderEmail({ subject, body, bodyHtml, name, festivalName, unsubscribeU
   return { subject: subj, text: text + footer, html };
 }
 
-/** The festival's name and support email (Settings › Audience › venue info), for the sender name and Reply-To. */
+const looksLikeEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+/**
+ * The festival's name and its email address, for the sender name, Reply-To and test emails (ADR 0012 Amendment 6).
+ * festivalEmail: the Help Desk Email in Settings › Audience › Step 4 › Confirmation email (venue_info.support_email) when
+ * one is set, else the email of the account
+ * that owns the festival (events.user_id). Empty when neither exists.
+ */
 async function festivalSender(eventId) {
   const [events, settings] = await Promise.all([
-    query('SELECT name FROM events WHERE event_id = ? LIMIT 1', [eventId]),
+    query('SELECT e.name, u.email AS owner_email FROM events e LEFT JOIN users u ON u.id = e.user_id WHERE e.event_id = ? LIMIT 1', [eventId]),
     query('SELECT settings_json FROM audience_settings WHERE event_id = ? LIMIT 1', [eventId]),
   ]);
   let s = settings[0]?.settings_json || {};
   if (typeof s === 'string') { try { s = JSON.parse(s); } catch { s = {}; } }
   const support = String(s?.registration_form_schema?.venue_info?.support_email || '').trim().toLowerCase();
-  return { festivalName: events[0]?.name || '', supportEmail: support };
+  const owner = String(events[0]?.owner_email || '').trim().toLowerCase();
+  const festivalEmail = looksLikeEmail(support) ? support : (looksLikeEmail(owner) ? owner : '');
+  return { festivalName: events[0]?.name || '', supportEmail: support, festivalEmail };
 }
 
 module.exports = { renderEmail, mergeFields, festivalSender, MAX_SUBJECT, MAX_BODY };

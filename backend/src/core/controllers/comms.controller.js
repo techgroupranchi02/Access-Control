@@ -158,9 +158,13 @@ async function preview(req, res) {
 }
 
 /** Reply-To: the festival's support email, else the sender's own email. */
-async function replyToFor(req, eventId) {
-  const { supportEmail } = await festivalSender(eventId);
-  if (contacts.isEmail(supportEmail)) return supportEmail;
+/**
+ * Where replies and test emails go: the festival's email (its Help Desk Email, else its owner's account email;
+ * ADR 0012 Amendment 6), and only when the festival has neither, the email of the staff member sending.
+ */
+async function festivalAddress(req, eventId) {
+  const { festivalEmail } = await festivalSender(eventId);
+  if (contacts.isEmail(festivalEmail)) return festivalEmail;
   const own = contacts.normEmail(req.user?.email);
   return contacts.isEmail(own) ? own : null;
 }
@@ -170,13 +174,14 @@ async function sendTest(req, res) {
     const eventId = getEventId(req);
     const draft = readDraft(req.body);
     if (draft.error) return res.status(400).json({ error: draft.error });
-    const to = contacts.normEmail(req.user?.email);
-    if (!contacts.isEmail(to)) return res.status(400).json({ error: 'Your account has no email address to send the test to.' });
+    // The test goes to the festival's email, the address replies go to
+    const to = await festivalAddress(req, eventId);
+    if (!to) return res.status(400).json({ error: "The festival has no email address to send the test to. Add a Help Desk Email in Settings › Audience › Step 4." });
     const picked = await files.checkIds(eventId, actorOf(req), req.body?.attachment_ids);
     const { festivalName } = await festivalSender(eventId);
     const result = await sender.deliver({
       to, subject: `[Test] ${draft.subject}`, body: draft.text, bodyHtml: draft.html, attachments: await files.filesByIds(eventId, picked.map((a) => a.id)),
-      name: req.user?.name || '', festivalName, replyTo: await replyToFor(req, eventId), eventId,
+      name: req.user?.name || '', festivalName, replyTo: to, eventId,
     });
     if (!result.sent) return res.status(502).json({ error: result.reason || 'The test email was not sent.' });
     res.json({ sent: true, to: env.comms.redirectAllTo || to, redirected: Boolean(env.comms.redirectAllTo) });
@@ -224,7 +229,7 @@ async function send(req, res) {
     // dry_run: only count the people (for the confirmation), queue nothing
     if (req.body?.dry_run === true) return res.json({ recipient_count: sendable.length, unsubscribed_count: off.size, dry_run: true });
 
-    const replyTo = await replyToFor(req, eventId);
+    const replyTo = await festivalAddress(req, eventId);
     conn = await getConnection();
     // One send at a time counts and queues, so two sends can't both fit under a cap
     const [[lock]] = await conn.query("SELECT GET_LOCK('comms_daily_limit', 10) AS ok");
