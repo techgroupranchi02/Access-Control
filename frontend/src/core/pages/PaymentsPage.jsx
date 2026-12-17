@@ -583,7 +583,7 @@ export default function PaymentsPage() {
               -₹{Number(kpis.total_deductions || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </div>
             <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--fc-text-muted, #64748b)' }}>
-              ffesti Plus Fee, Gateway & Taxes
+              Freecomers fee, transfer fee & GST
             </div>
           </div>
           <div
@@ -904,7 +904,7 @@ export default function PaymentsPage() {
                   </th>
                   <th style={{ padding: '12px 16px', fontWeight: 600, fontSize: '12px', color: 'var(--fc-text-muted, #64748b)' }}>
                     Deductions
-                    <span title="Platform fee + payment transfer fee and taxes" style={{ marginLeft: '4px', cursor: 'pointer', verticalAlign: 'middle' }}>
+                    <span title="Freecomers fee + payment transfer fee and GST, taken from the festival's share" style={{ marginLeft: '4px', cursor: 'pointer', verticalAlign: 'middle' }}>
                       <InfoIcon size={12} style={{ color: 'var(--fc-text-muted, #94a3b8)' }} />
                     </span>
                   </th>
@@ -928,11 +928,11 @@ export default function PaymentsPage() {
               <tbody>
                 {sortedLedger.map((row, idx) => {
                   const fee = Number(row.base_fee_amount || 0);
-                  const platformFee = Number(row.commission_amount || 0);
+                  const freecomersFee = Number(row.commission_amount || 0); // Freecomers fee: the festival's payout cut
                   const routeFee = Number(row.route_fee_amount || 0);
                   const routeGst = Number(row.route_gst_amount || 0);
                   const routeTotal = Number((routeFee + routeGst).toFixed(2));
-                  const deductions = Number(row.total_deductions || (platformFee + routeTotal));
+                  const deductions = Number(row.total_deductions || (freecomersFee + routeTotal));
                   const netPayout = Number(row.net_settled_amount || (fee - deductions));
                   const transferId = row.razorpay_transfer_id || row.razorpay_payment_id || null;
                   const isRefunded = row.settlement_status === 'refunded';
@@ -984,7 +984,7 @@ export default function PaymentsPage() {
                       </td>
                       <td className="fc-pd-ded" data-label="Deductions" style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--fc-danger-text)', fontSize: '13px' }}>
                         <span
-                          title={`Platform fee: ₹${platformFee.toFixed(2)} | Transfer fee + GST: ₹${routeTotal.toFixed(2)}`}
+                          title={`Freecomers fee (${Number(row.commission_rate || 0)}%): ₹${freecomersFee.toFixed(2)} | Transfer fee + GST: ₹${routeTotal.toFixed(2)}`}
                           style={{ cursor: 'pointer', textDecoration: 'underline dotted' }}
                         >
                           -₹{deductions.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -1075,11 +1075,11 @@ export default function PaymentsPage() {
           <div className="fc-pay-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
             {sortedLedger.map((row, idx) => {
               const fee = Number(row.base_fee_amount || 0);
-              const platformFee = Number(row.commission_amount || 0);
+              const freecomersFee = Number(row.commission_amount || 0); // Freecomers fee: the festival's payout cut
               const routeFee = Number(row.route_fee_amount || 0);
               const routeGst = Number(row.route_gst_amount || 0);
               const routeTotal = Number((routeFee + routeGst).toFixed(2));
-              const deductions = Number(row.total_deductions || (platformFee + routeTotal));
+              const deductions = Number(row.total_deductions || (freecomersFee + routeTotal));
               const netPayout = Number(row.net_settled_amount || (fee - deductions));
               const transferId = row.razorpay_transfer_id || row.razorpay_payment_id || null;
               const isRefunded = row.settlement_status === 'refunded';
