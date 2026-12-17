@@ -315,15 +315,18 @@ export default function SentEmailsTab({ highlightId, onOpen }) {
                   m.skipped_count ? `${fmt(m.skipped_count)} unsubscribed, left out` : '',
                 ].filter(Boolean).join(' · ');
                 const lit = m.id === highlightId;
+                const to = `${fmt(m.recipient_count)} ${m.recipient_count === 1 ? 'person' : 'people'}${groups.length ? ` · ${groups.join(', ')}` : ''}`;
                 return (
                   <tr key={m.id} ref={lit ? highlightRow : undefined} className={`is-clickable${lit ? ' is-highlighted' : ''}`} onClick={() => onOpen(m.id)} aria-current={lit || undefined}>
                     <td data-label="Subject">
                       <button type="button" className="fc-mail-row-title" onClick={(e) => { e.stopPropagation(); onOpen(m.id); }}>{m.subject || '(no subject)'}</button>
                       {lit && <span className="fc-mail-sub fc-mail-lit-note">You just viewed this email</span>}
                       {extras && <span className="fc-mail-sub">{extras}</span>}
+                      {/* phones show the To, Sent and By columns as this one line */}
+                      <span className="fc-mail-sub fc-mail-phone-meta">{[to, when(m.created_at), m.sent_by || 'unknown'].join(' · ')}</span>
                     </td>
                     <td data-label="Status"><StatusChip tone={st.tone}>{st.label}</StatusChip></td>
-                    <td className="fc-mail-muted" data-label="To">{fmt(m.recipient_count)} {m.recipient_count === 1 ? 'person' : 'people'}{groups.length ? ` · ${groups.join(', ')}` : ''}</td>
+                    <td className="fc-mail-muted" data-label="To">{to}</td>
                     <td className="fc-mail-muted" data-label="Sent">{when(m.created_at)}</td>
                     <td className="fc-mail-muted" data-label="By">{m.sent_by || 'unknown'}</td>
                   </tr>
