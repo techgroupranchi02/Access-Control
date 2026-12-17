@@ -33,7 +33,10 @@ export default function Layout() {
     if (!el) return;
 
     const handleScroll = () => {
-      const currentScrollY = el.scrollTop;
+      // iPhone's bounce at the top and bottom reports positions outside the page; keep them inside, or the bounce
+      // itself would hide or show the bar
+      const maxScroll = Math.max(el.scrollHeight - el.clientHeight, 0);
+      const currentScrollY = Math.min(Math.max(el.scrollTop, 0), maxScroll);
       const prevScrollY = lastScrollYRef.current;
       const diff = currentScrollY - prevScrollY;
 

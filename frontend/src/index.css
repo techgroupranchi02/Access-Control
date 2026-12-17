@@ -15526,6 +15526,15 @@ body:not(.dark-theme):not([data-theme="dark"]) .fc-console-auth-disclaimer stron
     margin-bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
+  /* The scrolling area fills the frame exactly. At 100vh it was taller than the 100dvh frame by the toolbar's
+     height, so the frame scrolled too: the top bar went out of view and the bottom of each page (pagers, last rows)
+     sat behind the toolbar. */
+  .fc-main-viewport { height: 100% !important; }
+  .fc-app-layout { overflow: hidden !important; }
+  /* The frame sets the page's height; a 100vh minimum let the whole page scroll by the toolbar's height */
+  body, #root { min-height: 0 !important; }
+  /* Dialog backdrops use the visible height (top and bottom 0), so tall dialogs aren't cut off behind the toolbar */
+  .fc-modal-overlay { height: auto !important; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
