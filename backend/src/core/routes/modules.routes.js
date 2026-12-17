@@ -1,7 +1,7 @@
 /**
  * Modules Routes
  * Connects controllers for all declarative edition modules:
- * Reviews, Calendar, Tasks, Departments, Guests, Chat, Sponsors, Payouts, Settings.
+ * Reviews, Calendar, Tasks, Departments, Guests, Chat, Communications email, Sponsors, Payouts, Settings.
  */
 
 const express = require('express');
@@ -13,6 +13,7 @@ const reviewController = require('../controllers/review.controller');
 const scheduleController = require('../controllers/schedule.controller');
 const guestController = require('../controllers/guest.controller');
 const chatController = require('../controllers/chat.controller');
+const commsController = require('../controllers/comms.controller');
 const sponsorController = require('../controllers/sponsor.controller');
 const payoutController = require('../controllers/payout.controller');
 const departmentController = require('../controllers/department.controller');
@@ -27,6 +28,7 @@ const tasksRouter = express.Router();
 const departmentsRouter = express.Router();
 const guestsRouter = express.Router();
 const chatRouter = express.Router();
+const commsRouter = express.Router();
 const sponsorsRouter = express.Router();
 const payoutsRouter = express.Router();
 const settingsRouter = express.Router();
@@ -40,6 +42,7 @@ const discountsRouter = express.Router();
   departmentsRouter,
   guestsRouter,
   chatRouter,
+  commsRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,
@@ -77,6 +80,32 @@ guestsRouter.post('/:id/print-badge', requirePermission('guest:edit'), guestCont
 chatRouter.get('/channels', requirePermission('chat:view'), chatController.listChannels);
 chatRouter.get('/channels/:channelId/messages', requirePermission('chat:view'), chatController.listMessages);
 chatRouter.post('/channels/:channelId/messages', requirePermission('chat:view'), chatController.sendMessage);
+
+// ── Communications email (docs/adr/0012-communications-email.md) ─────
+commsRouter.use(requireModule('comms'));
+commsRouter.get('/contacts', requirePermission('comms:view'), commsController.searchContacts);
+commsRouter.post('/contacts/lookup', requirePermission('comms:view'), commsController.lookup);
+commsRouter.get('/groups', requirePermission('comms:view'), commsController.listGroups);
+commsRouter.post('/messages/preview', requirePermission('comms:view'), commsController.preview);
+commsRouter.post('/messages/test', requirePermission('comms:publish'), commsController.sendTest);
+commsRouter.post('/messages', requirePermission('comms:publish'), commsController.send);
+commsRouter.get('/allowance', requirePermission('comms:view'), commsController.allowance);
+commsRouter.get('/messages', requirePermission('comms:view'), commsController.listMessages);
+commsRouter.get('/messages/:id', requirePermission('comms:view'), commsController.getMessage);
+commsRouter.get('/templates', requirePermission('comms:publish'), commsController.listTemplates);
+commsRouter.post('/templates', requirePermission('comms:publish'), commsController.saveTemplate);
+commsRouter.delete('/templates/:id', requirePermission('comms:publish'), commsController.deleteTemplate);
+commsRouter.get('/attachments/limits', requirePermission('comms:publish'), commsController.attachmentLimits);
+commsRouter.post('/attachments', requirePermission('comms:publish'), commsController.startAttachment);
+commsRouter.post('/attachments/:id/chunk', requirePermission('comms:publish'), commsController.attachmentChunk);
+commsRouter.delete('/attachments/:id', requirePermission('comms:publish'), commsController.deleteAttachment);
+
+// Public unsubscribe page (no sign-in; the token is signed). ADR 0012 Amendment 1
+const commsPublicRouter = express.Router();
+commsPublicRouter.use(express.urlencoded({ extended: false, limit: '2kb' })); // one-click body: List-Unsubscribe=One-Click
+commsPublicRouter.get('/unsubscribe/:token', commsController.unsubscribePage);
+commsPublicRouter.post('/unsubscribe/:token', commsController.unsubscribe);
+commsPublicRouter.post('/unsubscribe/:token/undo', commsController.resubscribe);
 
 // ── Sponsors ──────────────────────────────────────────────────────────
 sponsorsRouter.get('/', requirePermission('sponsors:view'), sponsorController.list);
@@ -141,6 +170,8 @@ module.exports = {
   departmentsRouter,
   guestsRouter,
   chatRouter,
+  commsRouter,
+  commsPublicRouter,
   sponsorsRouter,
   payoutsRouter,
   settingsRouter,

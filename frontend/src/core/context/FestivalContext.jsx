@@ -135,7 +135,8 @@ export function FestivalProvider({ children }) {
         setIsFestivalModalOpen(false);
 
         // Helper check functions using newly fetched state
-        const isModEnabled = (key) => {
+        // exact: only this module, without its aliases (Communications needs comms itself, not chat)
+        const isModEnabled = (key, exact = false) => {
           if (!key) return true;
           const aliases = {
             'review_dashboard': ['submissions', 'review_dashboard'],
@@ -150,7 +151,7 @@ export function FestivalProvider({ children }) {
             'chat': ['chat', 'comms'],
             'comms': ['comms', 'chat']
           };
-          const targetKeys = aliases[key] || [key];
+          const targetKeys = exact ? [key] : (aliases[key] || [key]);
           return mods.some(f => 
             (targetKeys.includes(f.module_key) || targetKeys.includes(f.feature_key)) && 
             (f.is_enabled === 1 || f.is_enabled === true)
@@ -176,7 +177,7 @@ export function FestivalProvider({ children }) {
         };
 
         const currentPath = window.location.pathname;
-        const isCurrentAccessible = checkRouteAccess(currentPath, isModEnabled, hasPerm, newIsSuperAdmin, newGroup);
+        const isCurrentAccessible = checkRouteAccess(currentPath, isModEnabled, hasPerm, newIsSuperAdmin, newGroup, { demoPages: Boolean(configRes.data.demo?.pages) });
 
         if (!isCurrentAccessible || currentPath === '/') {
           const primaryRoute = getPrimaryAccessibleRoute(isModEnabled, hasPerm, newIsSuperAdmin, newGroup, { dashboardReady: Boolean(configRes.data.demo?.dashboard), demoPages: Boolean(configRes.data.demo?.pages) });
@@ -190,7 +191,8 @@ export function FestivalProvider({ children }) {
     }
   }, [navigate, refreshProfile]);
 
-  const isFeatureEnabled = useCallback((key) => {
+  // exact: only this module, without its aliases (Communications needs comms itself, not chat)
+  const isFeatureEnabled = useCallback((key, exact = false) => {
     if (!key) return true;
     if (currentFestival && (currentFestival.saas_enabled === 0 || currentFestival.saas_enabled === false)) {
       return false;
@@ -208,7 +210,7 @@ export function FestivalProvider({ children }) {
       'chat': ['chat', 'comms'],
       'comms': ['comms', 'chat']
     };
-    const targetKeys = aliases[key] || [key];
+    const targetKeys = exact ? [key] : (aliases[key] || [key]);
     return features.some(f => 
       (targetKeys.includes(f.module_key) || targetKeys.includes(f.feature_key)) && 
       (f.is_enabled === 1 || f.is_enabled === true)

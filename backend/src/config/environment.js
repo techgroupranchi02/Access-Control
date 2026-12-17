@@ -12,6 +12,12 @@ const path = require('path');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+/** A whole number from .env, 0 or more; unset or not a number gives the default. */
+function intSetting(key, fallback) {
+  const n = parseInt(process.env[key], 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 /**
  * Resolves a secret value using a multi-tiered fallback strategy.
  * 1. Environment variable
@@ -110,6 +116,30 @@ const env = {
     encryption: (process.env.MAIL_ENCRYPTION || '').toLowerCase(), // 'ssl' | 'tls' | ''
     fromAddress: process.env.MAIL_FROM_ADDRESS || process.env.MAIL_USERNAME || '',
     fromName: process.env.MAIL_FROM_NAME || 'FestiPlus'
+  },
+
+  // Communications email (docs/adr/0012-communications-email.md)
+  comms: {
+    // The mail account (Amazon SES) is shared with the Freecomers site, so Communications keeps to half of its limits
+    // (ADR 0012 Amendment 2). The defaults are half of the SES sandbox limits (1/s, 200 a day); raise them to half of
+    // the account's real limits once SES production access is granted.
+    // Emails sent per second by the background sender (commsSend.service.js)
+    sendRatePerSec: Math.min(Math.max(parseFloat(process.env.COMMS_SEND_RATE_PER_SEC) || 0.5, 0.2), 50),
+    // Emails all festivals together may queue in a rolling 24 hours; 0 = no cap
+    dailyLimitTotal: intSetting('COMMS_DAILY_LIMIT_TOTAL', 100),
+    // Emails one festival may queue in a rolling 24 hours; 0 = no cap (default: the total cap)
+    dailyLimitPerEvent: intSetting('COMMS_DAILY_LIMIT_PER_EVENT', intSetting('COMMS_DAILY_LIMIT_TOTAL', 100)),
+    // Addresses not linked to the festival one festival may email in a rolling 24 hours; 0 = no cap
+    unlinkedDailyLimit: intSetting('COMMS_UNLINKED_DAILY_LIMIT', 100),
+    // Attachments per email (ADR 0012 Amendment 3; suggested answer to the plan's open question 17). Every copy
+    // carries the files, so keep them small. At least 1 file and 1 MB; at most 10 MB (mail providers' limits).
+    attachmentMaxFiles: Math.max(intSetting('COMMS_ATTACHMENT_MAX_FILES', 5), 1),
+    attachmentMaxBytes: Math.min(Math.max(intSetting('COMMS_ATTACHMENT_MAX_MB', 7), 1), 10) * 1024 * 1024,
+    // Most recipients one email can have (owner decision 14 Dec 2026: 100 by default)
+    maxRecipientsPerMessage: Math.max(parseInt(process.env.COMMS_MAX_RECIPIENTS_PER_MESSAGE, 10) || 100, 1),
+    // Dev and staging: every email goes to this inbox instead (the real address goes in the subject), because their
+    // databases hold copies of real people. Leave unset only in production.
+    redirectAllTo: (process.env.COMMS_REDIRECT_ALL_TO || '').trim().toLowerCase()
   },
 
   // Kashish External Votes API

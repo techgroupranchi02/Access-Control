@@ -4,7 +4,19 @@
  * and calculates the primary default landing route for any role / persona.
  */
 
-export function checkRouteAccess(pathname, isModuleEnabled, hasPermission, isSuperAdmin, userGroup) {
+/**
+ * Who sees Communications (ADR 0012 Amendment 2): the comms module itself is on and the user can view or send
+ * email, or the festival shows the demo pages (their demo tabs need chat:view). Jury and Volunteer have only
+ * chat:view, so they don't see it on other festivals.
+ * isModuleEnabled(key, exact): exact = true skips the chat/comms alias.
+ */
+export function canOpenCommunications({ isModuleEnabled, canAccess, demoPages = false }) {
+  const on = (key, exact) => (isModuleEnabled ? isModuleEnabled(key, exact) : true);
+  if (on('comms', true) && (canAccess('comms.view') || canAccess('comms.publish'))) return true;
+  return Boolean(demoPages && (on('chat') || on('comms')) && canAccess('chat.view'));
+}
+
+export function checkRouteAccess(pathname, isModuleEnabled, hasPermission, isSuperAdmin, userGroup, { demoPages = false } = {}) {
   if (!pathname || pathname === '/' || pathname === '') return true;
   const isAdmin = Boolean(isSuperAdmin || userGroup === 'admin');
   const canAccess = (perm) => isAdmin || (hasPermission && hasPermission(perm));
@@ -80,7 +92,7 @@ export function checkRouteAccess(pathname, isModuleEnabled, hasPermission, isSup
 
   // Comms / Chat
   if (path.startsWith('/chat') || path.startsWith('/comms')) {
-    return (isModOn('chat') || isModOn('comms')) && (isAdmin || canAccess('chat.view'));
+    return canOpenCommunications({ isModuleEnabled, canAccess, demoPages });
   }
 
   return true;

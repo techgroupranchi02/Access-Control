@@ -215,11 +215,11 @@ const MODULES_SPECS = [
     ],
     permissions: [
       { key: 'comms:view', label: 'View Comms', description: 'Read dispatch history and email logs.' },
-      { key: 'comms:publish', label: 'Publish Comms', description: 'Dispatch bulk announcements and press releases.' },
-      { key: 'comms:templates', label: 'Manage Templates', description: 'Create and edit reusable email templates.' }
+      { key: 'comms:publish', label: 'Publish Comms', description: 'Dispatch bulk announcements and press releases.' }
+      // comms:templates comes back with saved templates in Phase 2 (ADR 0012 Amendment 2)
     ],
     groupAccess: {
-      admin: ['comms:view', 'comms:publish', 'comms:templates'],
+      admin: ['comms:view', 'comms:publish'],
       jury: [],
       volunteer: []
     }
@@ -613,7 +613,13 @@ async function syncDatabase(dbName) {
   // 8. Provision default modules ONLY for uninitialized active SaaS festivals
   // Existing festivals with configured modules are preserved so disabled toggles are not overridden
   console.log('[EventsModules] Initializing default modules for unconfigured SaaS festivals...');
-  const validModIds = Object.values(moduleMap);
+  // Add-on modules switched on festival by festival (module_rollouts.for_everyone = 0, migration 043) are left out
+  let limitedIds = [];
+  try {
+    const [limited] = await conn.query('SELECT module_id FROM module_rollouts WHERE for_everyone = 0');
+    limitedIds = limited.map((r) => r.module_id);
+  } catch { /* module_rollouts is created by migration 043, which runs after this sync on the first deploy */ }
+  const validModIds = Object.values(moduleMap).filter((id) => !limitedIds.includes(id));
   try {
     if (validModIds.length > 0) {
       const modPlaceholders = validModIds.map(() => '?').join(',');

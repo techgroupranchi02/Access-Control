@@ -17746,8 +17746,199 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
 .fc-comms-chip.is-active { background: var(--fc-brand-tint); border-color: var(--fc-brand-border); color: var(--fc-brand-text); font-weight: 600; }
 .fc-comms-chip.is-active span { color: var(--fc-brand-text); }
 .fc-comms-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-comms-chip:disabled { opacity: .5; cursor: default; }
+
+/* Communications › New email / Sent (ADR 0012) */
+.fc-mail-compose { max-width: 860px; }
+.fc-mail-search { position: relative; margin-bottom: 10px; }
+.fc-mail-search-box { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); color: var(--fc-text-muted); }
+.fc-mail-search-box:focus-within { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-mail-search-box input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: var(--fc-font-family); font-size: 0.875rem; color: var(--fc-text-main); }
+.fc-mail-search-box input::placeholder { color: var(--fc-text-light); }
+.fc-mail-search-small { padding: 5px 10px; }
+.fc-mail-search-small input { font-size: 0.8125rem; }
+.fc-mail-results { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 340px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-elevated); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.fc-mail-result { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: none; border-radius: 8px; background: none; text-align: left; font-family: var(--fc-font-family); cursor: pointer; }
+.fc-mail-result:hover, .fc-mail-result:focus-visible { background: var(--fc-surface-hover); outline: none; }
+.fc-mail-result:disabled { cursor: default; opacity: .6; }
+.fc-mail-result-name { font-size: 0.875rem; font-weight: 600; color: var(--fc-text-main); }
+.fc-mail-result-name em { font-style: normal; font-weight: 500; color: var(--fc-text-muted); }
+.fc-mail-result-email { font-size: 0.75rem; color: var(--fc-text-secondary); }
+.fc-mail-result-roles { font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-result-empty { padding: 10px; font-size: 0.8125rem; color: var(--fc-text-muted); }
+.fc-mail-paste { display: flex; gap: 8px; align-items: center; }
+.fc-mail-paste input { flex: 1; min-width: 0; padding: 8px 0; border: none; border-bottom: 1px solid var(--fc-border); background: transparent; font-family: var(--fc-font-family); font-size: 0.8125rem; color: var(--fc-text-main); outline: none; }
+.fc-mail-paste input:focus { border-bottom-color: var(--fc-brand); }
+.fc-mail-paste input::placeholder { color: var(--fc-text-light); }
+.fc-mail-invalid { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.8125rem; color: var(--fc-danger-text); }
+.fc-mail-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.fc-mail-person { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--fc-border); border-radius: 999px; background: var(--fc-surface-subtle); font-size: 0.8125rem; }
+.fc-mail-person.is-unlinked { border-style: dashed; border-color: var(--fc-warning-border); background: var(--fc-warning-bg); }
+.fc-mail-person-name { font-weight: 600; color: var(--fc-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.fc-mail-person-role { font-size: 0.6875rem; color: var(--fc-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.fc-mail-person.is-unlinked .fc-mail-person-role { color: var(--fc-warning-text); }
+.fc-mail-person.is-unsubscribed { border-style: dashed; background: var(--fc-surface-subtle); opacity: .75; }
+.fc-mail-person.is-unsubscribed .fc-mail-person-name { text-decoration: line-through; }
+.fc-mail-unsub-note { font-style: normal; color: var(--fc-warning-text); }
+.fc-mail-person-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: none; border-radius: 50%; background: transparent; color: var(--fc-text-muted); cursor: pointer; }
+.fc-mail-person-x:hover { background: var(--fc-surface-hover); color: var(--fc-text-main); }
+.fc-mail-person-x:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-mail-hint { margin: 6px 0 0; font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-preview { margin-top: 14px; border: 1px solid var(--fc-border); border-radius: 10px; overflow: hidden; }
+.fc-mail-preview-head { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--fc-border); background: var(--fc-surface-subtle); font-size: 0.8125rem; color: var(--fc-text-secondary); }
+.fc-mail-preview-head strong { margin-right: 6px; color: var(--fc-text-muted); font-weight: 600; }
+.fc-mail-preview-head .fc-mail-hint { margin: 0; }
+.fc-mail-preview-frame { display: block; width: 100%; height: 460px; border: none; }
+.fc-mail-row-title { padding: 0; border: none; background: none; text-align: left; font-family: var(--fc-font-family); font-size: 0.9375rem; font-weight: 600; color: var(--fc-text-main); cursor: pointer; }
+.fc-mail-row-title:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); border-radius: 4px; }
+.fc-mail-detail { max-width: 1100px; }
+.fc-mail-detail .fc-sched-link { display: inline-flex; align-items: center; gap: 4px; }
+.fc-mail-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.fc-mail-detail-head .fc-sched-quiet-btn { display: inline-flex; align-items: center; gap: 6px; }
+.fc-mail-detail-title { margin: 12px 0 6px; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
+.fc-mail-body { margin: 14px 0 22px; padding: 14px 16px; max-height: 260px; overflow: auto; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: var(--fc-surface-subtle); font-family: var(--fc-font-family); font-size: 0.8125rem; line-height: 1.6; color: var(--fc-text-secondary); white-space: pre-wrap; word-break: break-word; }
+/* Communications: rich-text editor, templates menu, attachments (ADR 0012 Amendment 3) */
+.fc-rte { margin-top: 6px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); }
+.fc-rte:focus-within { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-rte-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px; border-bottom: 1px solid var(--fc-border-subtle); }
+.fc-rte-btn { min-width: 30px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; font-family: var(--fc-font-family); font-size: 0.8125rem; color: var(--fc-text-secondary); cursor: pointer; }
+.fc-rte-btn:hover { background: var(--fc-surface-hover); color: var(--fc-text-main); }
+.fc-rte-btn.is-active { background: var(--fc-brand-tint); color: var(--fc-brand); }
+.fc-rte-btn.is-field { font-family: var(--fc-font-mono, monospace); font-size: 0.75rem; }
+.fc-rte-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-rte-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--fc-border); }
+.fc-rte-content { min-height: 200px; max-height: 520px; overflow-y: auto; padding: 12px 14px; font-family: var(--fc-font-family); font-size: 0.875rem; line-height: 1.6; color: var(--fc-text-main); outline: none; }
+.fc-rte-content p { margin: 0 0 10px; }
+.fc-rte-content h2 { margin: 6px 0 10px; font-size: 1.125rem; }
+.fc-rte-content h3 { margin: 6px 0 8px; font-size: 1rem; }
+.fc-rte-content ul, .fc-rte-content ol { margin: 0 0 10px; padding-left: 22px; }
+.fc-rte-content blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--fc-border); color: var(--fc-text-secondary); }
+.fc-rte-content a { color: var(--fc-brand); text-decoration: underline; }
+.fc-rte-content img { display: block; max-width: 100%; height: auto; margin: 6px 0 10px; border-radius: 6px; }
+.fc-rte-content img.ProseMirror-selectednode { outline: 2px solid var(--fc-brand); }
+.fc-rte-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--fc-text-light); pointer-events: none; }
+.fc-rte.is-disabled { opacity: .6; }
+.fc-rte-loading { margin: 0; padding: 14px; min-height: 200px; }
+/* New email's subject: a field like the message box (the shared underline style blends into the page in light mode) */
+.fc-mail-compose .fc-comms-title-input { margin-top: 6px; padding: 10px 14px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); }
+.fc-mail-compose .fc-comms-title-input:focus { border-color: var(--fc-brand); box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+/* Buttons with an icon in New email: icon and label centred on one line */
+.fc-mail-compose .fc-sched-quiet-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.2; }
+.fc-mail-compose .fc-sched-quiet-btn svg { flex-shrink: 0; }
+.fc-mail-tpl-row { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
+.fc-mail-tpl { position: relative; }
+.fc-mail-tpl-menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); width: 320px; max-height: 360px; overflow-y: auto; padding: 4px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-elevated); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.fc-mail-tpl-empty { margin: 0; padding: 10px; font-size: 0.8125rem; color: var(--fc-text-muted); }
+.fc-mail-tpl-item { display: flex; align-items: center; gap: 4px; }
+.fc-mail-tpl-use { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 10px; border: none; border-radius: 8px; background: none; text-align: left; font-family: var(--fc-font-family); cursor: pointer; }
+.fc-mail-tpl-use:hover, .fc-mail-tpl-use:focus-visible { background: var(--fc-surface-hover); outline: none; }
+.fc-mail-tpl-name { font-size: 0.8125rem; font-weight: 600; color: var(--fc-text-main); }
+.fc-mail-tpl-subject { overflow: hidden; font-size: 0.75rem; color: var(--fc-text-muted); white-space: nowrap; text-overflow: ellipsis; }
+.fc-mail-tpl-save { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 4px; padding: 8px 10px; border: none; border-top: 1px solid var(--fc-border-subtle); border-radius: 0 0 8px 8px; background: none; font-family: var(--fc-font-family); font-size: 0.8125rem; color: var(--fc-brand); cursor: pointer; }
+.fc-mail-tpl-save:hover { background: var(--fc-surface-hover); }
+.fc-mail-tpl-save:disabled { color: var(--fc-text-light); cursor: default; background: none; }
+.fc-mail-files { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.fc-mail-files .fc-mail-hint { margin: 0; }
+.fc-mail-file-list { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; }
+.fc-mail-file { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--fc-border); border-radius: 8px; background: var(--fc-surface-subtle); font-size: 0.8125rem; color: var(--fc-text-secondary); }
+.fc-mail-file-name { flex: 1; min-width: 0; overflow: hidden; color: var(--fc-text-main); white-space: nowrap; text-overflow: ellipsis; }
+.fc-mail-file-size { font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-file.is-error { border-color: var(--fc-danger-border, var(--fc-border)); }
+.fc-mail-file.is-error .fc-mail-file-size { color: var(--fc-danger-text, var(--fc-warning-text)); }
+.fc-mail-body-frame { display: block; width: 100%; height: 320px; margin: 14px 0 12px; border: 1px solid var(--fc-border-subtle); border-radius: 10px; background: #fff; }
+.fc-mail-detail .fc-mail-file-list { margin: 0 0 22px; }
+/* Phones: one recipient per card instead of a three-column table */
+@media (max-width: 640px) {
+  .fc-mail-table thead { display: none; }
+  .fc-mail-table, .fc-mail-table tbody, .fc-mail-table tr, .fc-mail-table td { display: block; width: 100%; box-sizing: border-box; }
+  .fc-mail-table tr { padding: 10px 0; border-bottom: 1px solid var(--fc-border-subtle); }
+  .fc-mail-table td { padding: 2px 0; border-bottom: none; }
+  .fc-mail-table td[data-label="Status"] { margin-top: 6px; }
+  .fc-mail-detail-head .fc-sched-quiet-btn { width: 100%; justify-content: center; }
+}
+.fc-mail-filter { margin-bottom: 0; }
+.fc-mail-table-wrap { overflow-x: auto; }
+.fc-mail-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.fc-mail-table th { padding: 8px 10px; border-bottom: 1px solid var(--fc-border-strong); text-align: left; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fc-text-muted); }
+.fc-mail-table td { padding: 10px; border-bottom: 1px solid var(--fc-border-subtle); vertical-align: top; color: var(--fc-text-main); }
+.fc-mail-table td strong { display: block; font-weight: 600; }
+.fc-mail-sub { display: block; margin-top: 2px; font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-mail-error { color: var(--fc-danger-text); }
 
 /* List rows */
+/* Communications dashboard: Templates (one row of tiles) and Sent (table), no tabs; New email and an opened email are
+   pages of their own with a back link (ChatPage.jsx) */
+.fc-comms-new-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.fc-comms-back { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-bottom: 4px; font-weight: 600; }
+.fc-comms-dashboard { display: flex; flex-direction: column; gap: 32px; max-width: 1120px; }
+.fc-comms-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fc-comms-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.fc-comms-section-title { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
+.fc-comms-section-title span { margin-left: 6px; font-size: 0.875rem; font-weight: 500; color: var(--fc-text-muted); }
+.fc-comms-section-hint { margin: 0; font-size: 0.8125rem; color: var(--fc-text-muted); }
+.fc-comms-section .fc-comms-empty { padding: 12px 0; }
+.fc-comms-sent-search { width: 280px; max-width: 100%; }
+
+.fc-tpl-row { display: flex; align-items: stretch; gap: 14px; min-width: 0; }
+.fc-tpl-list { display: flex; flex: 1; min-width: 0; gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.fc-tpl-tile { display: flex; flex: 0 0 210px; flex-direction: column; gap: 6px; min-height: 172px; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--fc-border); border-radius: 12px; background: var(--fc-surface-card); scroll-snap-align: start; transition: border-color .15s; }
+.fc-tpl-tile:hover { border-color: var(--fc-border-strong); }
+.fc-tpl-tile-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.fc-tpl-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: var(--fc-brand-tint); color: var(--fc-brand); }
+.fc-tpl-delete { width: 32px; height: 32px; }
+.fc-tpl-name { overflow: hidden; margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--fc-text-main); white-space: nowrap; text-overflow: ellipsis; }
+.fc-tpl-subject { display: -webkit-box; overflow: hidden; margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--fc-text-secondary, var(--fc-text-muted)); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fc-tpl-date { margin: auto 0 0; font-size: 0.75rem; color: var(--fc-text-muted); }
+.fc-tpl-use { align-self: flex-start; min-height: 32px; font-weight: 600; }
+.fc-tpl-none { display: flex; align-items: center; padding: 0 4px; font-size: 0.8125rem; color: var(--fc-text-muted); }
+/* New template: outside the scrolling list, so it is always the last tile and always in view */
+.fc-tpl-new { flex: 0 0 180px; align-items: center; justify-content: center; margin: 2px 0 8px; border: 1.5px dashed var(--fc-border-strong); text-align: center; font-family: var(--fc-font-family); color: var(--fc-text-muted); cursor: pointer; }
+.fc-tpl-new .fc-tpl-name { white-space: normal; }
+.fc-tpl-new .fc-tpl-date { margin: 0; }
+.fc-tpl-new:hover, .fc-tpl-new:focus-visible { border-color: var(--fc-brand); color: var(--fc-brand); outline: none; }
+
+.fc-comms-section .fc-mail-table-wrap { border: 1px solid var(--fc-border); border-radius: 12px; background: var(--fc-surface-card); }
+.fc-mail-sent-table th { padding: 11px 16px; background: var(--fc-surface-elevated); }
+.fc-mail-sent-table td { padding: 12px 16px; vertical-align: middle; }
+.fc-mail-sent-table tbody tr:last-child td { border-bottom: none; }
+.fc-mail-sent-table tr.is-clickable { cursor: pointer; }
+.fc-mail-sent-table tr.is-clickable:hover td { background: var(--fc-surface-hover); }
+.fc-mail-sent-table .fc-mail-row-title { display: block; }
+.fc-mail-sent-table tr.is-highlighted td, .fc-mail-sent-table tr.is-highlighted:hover td { background: var(--fc-brand-tint); }
+.fc-mail-sent-table tr.is-highlighted td:first-child { box-shadow: inset 3px 0 0 var(--fc-brand); }
+.fc-mail-lit-note { color: var(--fc-brand); font-weight: 600; }
+.fc-mail-muted { font-size: 0.8125rem; color: var(--fc-text-muted); }
+
+/* New email page: cards for templates, recipients, message and the actions */
+.fc-mail-compose-page { display: flex; flex-direction: column; gap: 16px; max-width: 960px; }
+.fc-comms-card { padding: 18px 20px; border: 1px solid var(--fc-border); border-radius: 14px; background: var(--fc-surface-card); }
+.fc-comms-card-title { margin: 0 0 12px; font-size: 0.9375rem; font-weight: 700; color: var(--fc-text-main); }
+.fc-comms-card .fc-comms-section-head { margin-bottom: 12px; }
+.fc-comms-card .fc-comms-section-head .fc-comms-card-title { margin: 0; }
+.fc-tpl-pick { display: flex; gap: 10px; margin: 0; padding: 2px 2px 6px; list-style: none; overflow-x: auto; }
+.fc-tpl-pick > li { flex: 0 0 170px; }
+.fc-tpl-pick-btn { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; min-height: 72px; box-sizing: border-box; padding: 12px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-card); text-align: left; font-family: var(--fc-font-family); cursor: pointer; }
+.fc-tpl-pick-btn .fc-tpl-name { font-size: 0.875rem; }
+.fc-tpl-pick-btn .fc-tpl-date { display: -webkit-box; overflow: hidden; margin: 0; line-height: 1.35; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fc-tpl-pick-btn:hover { border-color: var(--fc-border-strong); }
+.fc-tpl-pick-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fc-focus-ring); }
+.fc-tpl-pick-btn.is-active { border: 1.5px solid var(--fc-brand); background: var(--fc-brand-tint); }
+.fc-mail-compose-page .fc-comms-compose-actions { margin-top: 0; padding: 14px 18px; }
+.fc-compose-save-tpl { margin-right: auto; }
+@media (max-width: 640px) {
+  .fc-tpl-row { flex-direction: column; }
+  .fc-tpl-new { flex-basis: auto; min-height: 96px; margin-bottom: 0; }
+  .fc-comms-sent-search { width: 100%; }
+  .fc-comms-card { padding: 16px; }
+  .fc-compose-save-tpl { margin-right: 0; }
+  .fc-mail-sent-table tr.is-highlighted td:first-child { box-shadow: none; }
+  .fc-mail-sent-table tr.is-highlighted { background: var(--fc-brand-tint); }
+  .fc-mail-sent-table td { padding: 3px 14px; border-bottom: none; }
+  .fc-mail-sent-table tr { padding: 10px 0; }
+  .fc-mail-sent-table tbody tr:last-child { border-bottom: none; }
+}
+.fc-mail-detail .fc-mail-detail-title { font-size: 1.5rem; }
+
 .fc-comms-rows { list-style: none; margin: 0; padding: 0; max-width: 1100px; }
 .fc-comms-row { position: relative; display: flex; align-items: flex-start; gap: 16px; margin: 0 -10px; padding: 14px 10px; border-radius: 10px; transition: background-color .15s; }
 .fc-comms-row + .fc-comms-row::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: var(--fc-border-subtle); }
