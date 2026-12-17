@@ -12,7 +12,7 @@
  */
 
 const jwt = require('jsonwebtoken');
-const { query } = require('../../config/database');
+const { query, getConnection } = require('../../config/database');
 const env = require('../../config/environment');
 
 /**
@@ -250,6 +250,9 @@ async function getFestivalArchitecture(req, res) {
     }
 
     // Assemble the complete tree
+    // How many festivals have each module, and which add-ons are switched on festival by festival (migration 043)
+    const rollout = await moduleRolloutInfo();
+
     const moduleTree = allModules.map(m => {
       const routes = pagesByModule[m.id] || [m.route];
       const pages = detailedPagesByModule[m.id] || routes.map(r => ({ label: r, route: r }));
@@ -279,6 +282,9 @@ async function getFestivalArchitecture(req, res) {
         route: m.route,
         icon: m.icon,
         isEnabled: Boolean(m.is_enabled),
+        forEveryone: !rollout.limited.has(m.id),
+        enabledFestivalCount: rollout.counts.get(m.id) || 0,
+        festivalCount: rollout.festivalCount,
         routes,
         pages,
         scopedPermissions: scopedPerms,
@@ -504,6 +510,73 @@ async function generateLaunchToken(req, res) {
   }
 }
 
+// SaaS festivals: the ones a module "for every festival" goes to (same rule as the spec sync)
+const SAAS_FESTIVALS = 'SELECT event_id FROM events WHERE saas_enabled = 1 OR is_saas = 1';
+
+/** Per module: how many festivals have it; which add-ons aren't given to every festival; how many SaaS festivals. */
+async function moduleRolloutInfo() {
+  const [counts, limited, [total]] = await Promise.all([
+    query('SELECT module_id, COUNT(*) AS n FROM events_modules GROUP BY module_id'),
+    query('SELECT module_id FROM module_rollouts WHERE for_everyone = 0').catch(() => []), // table from migration 043
+    query(`SELECT COUNT(*) AS n FROM (${SAAS_FESTIVALS}) f`),
+  ]);
+  return {
+    counts: new Map(counts.map((r) => [r.module_id, Number(r.n)])),
+    limited: new Set(limited.map((r) => r.module_id)),
+    festivalCount: Number(total?.n || 0),
+  };
+}
+
+/**
+ * PUT /api/admin/saas/modules/:moduleId/rollout  { forEveryone: true | false }
+ * An add-on module for every SaaS festival at once (true: switched on for each, and new festivals get it), or for
+ * none (false: switched off for each; the list is kept in module_rollout_backup, and festivals are then switched on
+ * one by one with the festival's own module switch). Core modules are always on and are refused.
+ */
+async function setModuleRollout(req, res) {
+  const moduleId = parseInt(req.params.moduleId, 10);
+  const forEveryone = req.body?.forEveryone;
+  if (!moduleId || typeof forEveryone !== 'boolean') return res.status(400).json({ error: 'Say whether the module is for every festival (forEveryone: true or false).' });
+  let conn;
+  try {
+    const [mod] = await query('SELECT id, type, label FROM modules WHERE id = ? LIMIT 1', [moduleId]);
+    if (!mod) return res.status(404).json({ error: 'Module not found.' });
+    if (mod.type === 'core') return res.status(400).json({ error: `${mod.label} is a core module: every festival always has it.` });
+    const adminId = req.freecomersAdmin?.id || null;
+    conn = await getConnection();
+    await conn.beginTransaction();
+    let changed;
+    if (forEveryone) {
+      [changed] = await conn.query(`INSERT IGNORE INTO events_modules (event_id, module_id) SELECT f.event_id, ? FROM (${SAAS_FESTIVALS}) f`, [moduleId]);
+    } else {
+      await conn.query('INSERT IGNORE INTO module_rollout_backup (module_id, event_id) SELECT module_id, event_id FROM events_modules WHERE module_id = ?', [moduleId]);
+      [changed] = await conn.query('DELETE FROM events_modules WHERE module_id = ?', [moduleId]);
+    }
+    await conn.query(
+      `INSERT INTO module_rollouts (module_id, for_everyone, updated_by_admin_id) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE for_everyone = VALUES(for_everyone), updated_by_admin_id = VALUES(updated_by_admin_id)`,
+      [moduleId, forEveryone ? 1 : 0, adminId]
+    );
+    await conn.commit();
+    console.log(`[SaaSAdmin] ${mod.label} switched ${forEveryone ? 'on' : 'off'} for every festival by admin ${adminId ?? 'unknown'} (${changed.affectedRows} festivals changed)`);
+    const info = await moduleRolloutInfo();
+    res.json({
+      success: true,
+      moduleId,
+      forEveryone,
+      changed: changed.affectedRows,
+      enabledFestivalCount: info.counts.get(moduleId) || 0,
+      festivalCount: info.festivalCount,
+    });
+  } catch (error) {
+    if (conn) await conn.rollback().catch(() => {});
+    console.error('[SaaSAdmin] setModuleRollout error:', error.message);
+    res.status(500).json({ error: 'Could not change the module for every festival.' });
+  } finally {
+    if (conn) conn.release();
+  }
+}
+
 module.exports = {
   listFestivals,
   toggleFestivalSaaS,
@@ -512,4 +585,5 @@ module.exports = {
   updateGroupPermissionMatrix,
   updateFestivalSettings,
   generateLaunchToken,
+  setModuleRollout,
 };

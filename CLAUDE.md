@@ -73,6 +73,7 @@ npm run lint
 - **SaaS console** (`/api/admin/saas/*`):
   - Called by the separate Freecomers admin panel (`/var/www/freecomers_frontend`) through nginx `admin.*/api/saas/`.
   - Guarded by `requireFreecomersAdmin` (`core/middleware/freecomersAdmin.middleware.js`), not by `authenticate`. It checks the panel's **Laravel** admin JWT by calling `GET {FREECOMERS_ADMIN_API_URL}/api/v1/admin/verify-token`. See [ADR 0002](docs/adr/0002-saas-admin-console-auth-via-freecomers-laravel.md).
+- **Modules for every festival or one by one** (ADR 0012 Amendment 5): `module_rollouts.for_everyone = 0` marks an add-on that is switched on festival by festival (the spec sync leaves it out of new festivals); `PUT /api/admin/saas/modules/:moduleId/rollout { forEveryone }` switches it on for every SaaS festival or off for all (list kept in `module_rollout_backup`). Communications starts that way (migration 043).
 - **Launch-token SSO**: `POST /api/admin/saas/festivals/:id/launch-token` (`generateLaunchToken`) creates a 24h super-admin JWT for the requesting admin. The frontend's `AuthContext` reads it from `?token=`.
 
 ## Multi-tenancy

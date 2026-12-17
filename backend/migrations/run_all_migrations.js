@@ -52,6 +52,7 @@ const MIGRATION_SCRIPTS = [
   path.resolve(__dirname, '040_enable_payouts_core_module.js'), // after the sync, which makes payouts core
   path.resolve(__dirname, '041_comms_email.js'),
   path.resolve(__dirname, '042_comms_rich_templates_attachments.js'),
+  path.resolve(__dirname, '043_module_rollouts.js'),
 ];
 
 async function run() {

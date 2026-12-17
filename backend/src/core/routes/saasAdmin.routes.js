@@ -24,6 +24,9 @@ router.get('/festivals/:eventId/architecture', saasAdminController.getFestivalAr
 // Module Provisioning (events_modules)
 router.post('/festivals/:eventId/modules/:moduleId/toggle', saasAdminController.toggleFestivalModule);
 
+// An add-on module for every festival at once, or for none (switched on festival by festival); migration 043
+router.put('/modules/:moduleId/rollout', saasAdminController.setModuleRollout);
+
 // Group Access Matrix Configuration (module_groups_permissions)
 router.put('/festivals/:eventId/modules/:moduleId/matrix', saasAdminController.updateGroupPermissionMatrix);
 
