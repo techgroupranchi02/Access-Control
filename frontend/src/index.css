@@ -17948,6 +17948,16 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
   .fc-mail-detail .fc-mail-table td[data-label="Status"] .fc-mail-sub { margin: 0; }
   .fc-mail-detail .fc-comms-label-row .fc-mail-search-box { width: 100%; box-sizing: border-box; }
 }
+/* Phones: Communications keeps New email on the title's row, at the right (as on wider screens), with the
+   description under both. Only this page: other pages' headers can hold several buttons. */
+@media (max-width: 640px) {
+  .fc-comms-page .fc-ui-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+  .fc-comms-page .fc-ui-header-text { display: contents; }
+  .fc-comms-page .fc-ui-title { grid-column: 1; grid-row: 1; min-width: 0; }
+  .fc-comms-page .fc-ui-meta { grid-column: 1 / -1; grid-row: 2; }
+  .fc-comms-page .fc-ui-header-actions { grid-column: 2; grid-row: 1; }
+  .fc-comms-new-btn { min-height: 40px; padding: 8px 14px; white-space: nowrap; }
+}
 .fc-mail-detail .fc-mail-detail-title { font-size: 1.5rem; }
 
 .fc-comms-rows { list-style: none; margin: 0; padding: 0; }
