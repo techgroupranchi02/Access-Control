@@ -17870,7 +17870,7 @@ body.dark-theme .fc-bq-qr-dialog .fc-modal-footer {
    pages of their own with a back link (ChatPage.jsx) */
 .fc-comms-new-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .fc-comms-back { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-bottom: 4px; font-weight: 600; }
-.fc-comms-dashboard { display: flex; flex-direction: column; gap: 32px; max-width: 1120px; }
+.fc-comms-dashboard { display: flex; flex-direction: column; gap: 32px; }
 .fc-comms-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fc-comms-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .fc-comms-section-title { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--fc-text-main); }
