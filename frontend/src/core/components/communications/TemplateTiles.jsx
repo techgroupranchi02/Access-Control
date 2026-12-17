@@ -4,7 +4,8 @@
  * The festival's saved templates as tiles in one row, most recently changed first. The row scrolls sideways when there
  * are more than fit. The New template tile always comes last: right after the templates while they fit, and at the
  * row's right end once the row scrolls. "Use template" opens New email with that template's subject and message;
- * templates are saved from New email (Save as template).
+ * templates are saved from New email (Save as template). Under the name a tile shows the subject, or the start of the
+ * message when the subject is the same as the name (Save as template suggests the subject as the name).
  * API: GET /api/comms/templates, DELETE /api/comms/templates/:id (Publish Comms).
  */
 
@@ -15,6 +16,22 @@ import { AddIcon, DeleteIcon, DescriptionIcon } from '../common/Icons';
 
 const day = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const byRecent = (a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/** The message as plain text, one line (DOMParser doesn't run scripts or load images). */
+const messageText = (html) => {
+  if (!html) return '';
+  // A space after each paragraph, line break and list item, so lines don't run together
+  const spaced = String(html).replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|blockquote)>/gi, '$& ');
+  const doc = new DOMParser().parseFromString(spaced, 'text/html');
+  return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+};
+
+/** The tile's second line: the subject, unless it only repeats the name; then the start of the message. */
+const tileLine = (t) => {
+  if (t.subject && !same(t.subject, t.name)) return t.subject;
+  return messageText(t.body_html) || 'No message';
+};
 
 export default function TemplateTiles({ onUse, onNew }) {
   const [templates, setTemplates] = useState(null);
@@ -56,7 +73,7 @@ export default function TemplateTiles({ onUse, onNew }) {
                   </button>
                 </div>
                 <p className="fc-tpl-name" title={t.name}>{t.name}</p>
-                <p className="fc-tpl-subject" title={t.subject || ''}>{t.subject || 'No subject'}</p>
+                <p className="fc-tpl-subject" title={tileLine(t)}>{tileLine(t)}</p>
                 <p className="fc-tpl-date">Updated {day(t.updated_at)}</p>
                 <button type="button" className="fc-sched-link fc-tpl-use" onClick={() => onUse(t)}>Use template</button>
               </li>
