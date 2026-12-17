@@ -14,6 +14,7 @@ This document describes how the ffesti Plus festival operating system (https://f
 3. **Use classes rather than inline styles** for anything that repeats: buttons, pills, tables, cards, inputs and tabs. Keep inline styles for one-off layout such as `gap`, `margin` or grid columns.
 4. **Use one icon set:** `frontend/src/core/components/common/Icons.jsx`. Staff screens use no emoji.
 5. **Pages share one structure:** page header, then tabs, then toolbar, then content card (see §7.1).
+6. **Pages use the full width of the content area.** Never put a fixed `max-width` (in px) on a page or on the box that holds a page's sections: the header (title, actions) always spans the full width, so a capped body stops short of the header's right edge and leaves empty space on wide screens (Communications, 17 Dec 2026). Caps belong only on things that are not the page: dialogs and drawers, a single form field, a short line of help text (about 720px, for reading), or a tile in a row. Check every new page at 1920px wide: its sections must end at the same right edge as the header's actions.
 
 ---
 
@@ -204,6 +205,7 @@ The class names below already exist in `index.css` unless marked *(new)*.
 ```
 - Primary page actions sit in the toolbar or header, aligned right.
 - A page has at most one `fc-btn-primary` in view.
+- The page and its sections fill the content area's width (rule 6 in §1): no fixed `max-width` on the page container, a section wrapper or a card that holds the page's content. A row of tiles takes only the width its tiles need, so the last tile (such as "New template") sits right after the others.
 
 ### 7.2 Buttons (`.fc-btn` + variant)
 

@@ -203,7 +203,7 @@ npm run lint
   - When it finishes, move it to **Done** (newest first), with the files changed, how it was verified, and its status: `uncommitted`, `committed` or `deployed`.
   - Anything waiting on a person goes under **Needs action**, with an owner.
   - Move **Done** entries older than 30 days to the **Archive** section.
-- **UI work must follow [docs/design.md](docs/design.md)**: colours only from `--fc-*` tokens, so every screen works in light and dark; icons only from `common/Icons.jsx`; no emoji on staff screens.
+- **UI work must follow [docs/design.md](docs/design.md)**: colours only from `--fc-*` tokens, so every screen works in light and dark; icons only from `common/Icons.jsx`; no emoji on staff screens; pages use the full width of the content area (no fixed `max-width` on a page or its sections; design.md §1 rule 6).
 - ADRs live in `docs/adr/NNNN-kebab-title.md`. Read the relevant ADRs before changing that area, and add a new ADR for any significant decision.
 
 ## Known risks (not yet fixed)
