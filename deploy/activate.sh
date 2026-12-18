@@ -79,12 +79,14 @@ if $BACKUP_DB; then
   chmod 700 "$BACKUP_ROOT"
   CNF=$(mktemp)
   chmod 600 "$CNF"
-  # credentials go through a 600 file, never the command line, where ps would show them
+  # credentials go through a 600 file, never the command line, where ps would show them.
+  # Values are quoted: in an option file an unquoted # starts a comment (production's password has one).
   DB=$(node -e "
     require('dotenv').config({ path: '.env', quiet: true })
     const e = process.env
-    require('fs').writeFileSync(process.argv[1], '[client]\nuser=' + e.DB_USERNAME + '\npassword=' + e.DB_PASSWORD +
-      '\nhost=' + e.DB_HOST + '\nport=' + (e.DB_PORT || 3306) + '\n')
+    const q = (v) => '\"' + String(v).replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"') + '\"'
+    require('fs').writeFileSync(process.argv[1], '[client]\nuser=' + q(e.DB_USERNAME) + '\npassword=' + q(e.DB_PASSWORD) +
+      '\nhost=' + q(e.DB_HOST) + '\nport=' + (e.DB_PORT || 3306) + '\n')
     process.stdout.write(e.DB_DATABASE || '')
   " "$CNF")
   [[ $DB =~ ^[A-Za-z0-9_]+$ ]] || { rm -f "$CNF"; die "DB_DATABASE is not set in $APP_ROOT/shared/.env"; }
