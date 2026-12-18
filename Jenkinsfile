@@ -147,8 +147,9 @@ pipeline {
                             tgz="access-control-$RELEASE_ID.tgz"
                             ssh "${ssh_opts[@]}" "$TARGET_SERVER" "mkdir -p '$DEPLOY_PATH/incoming' '$DEPLOY_PATH/releases'"
                             scp "${ssh_opts[@]}" "$tgz" "$tgz.sha256" "$TARGET_SERVER:$DEPLOY_PATH/incoming/"
-                            # shellcheck disable=SC2086 # ACTIVATE_FLAGS is empty or --backup-db
-                            ssh "${ssh_opts[@]}" "$TARGET_SERVER" bash -s -- "$DEPLOY_PATH" "$DEPLOY_PATH/incoming/$tgz" $ACTIVATE_FLAGS < deploy/activate.sh | tee activate.log
+                            # ACTIVATE_FLAGS is --backup-db on production; Jenkins drops an empty env var, so it may be unset
+                            # shellcheck disable=SC2086
+                            ssh "${ssh_opts[@]}" "$TARGET_SERVER" bash -s -- "$DEPLOY_PATH" "$DEPLOY_PATH/incoming/$tgz" ${ACTIVATE_FLAGS:-} < deploy/activate.sh | tee activate.log
                             site=$(sed -n 's/^site: //p' activate.log | tail -1)
                             [[ $site =~ ^https://[a-z0-9.-]+$ ]] || { echo "activate.sh did not report the site" >&2; exit 1; }
 
