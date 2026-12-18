@@ -97,10 +97,9 @@ The Vite dev server forwards `/api` to `http://127.0.0.1:4000`, so you can leave
 
 ### Frontend (`frontend/.env`)
 
-| Key                     | Purpose                       |
-| ----------------------- | ----------------------------- |
-| `VITE_API_URL`          | API base URL (default `/api`) |
-| `VITE_GOOGLE_CLIENT_ID` | Google sign-in client ID      |
+| Key            | Purpose                       |
+| -------------- | ----------------------------- |
+| `VITE_API_URL` | API base URL (default `/api`) |
 
 Never commit `.env` files or secrets.
 
@@ -185,14 +184,18 @@ Jenkins deploys on every push:
 | `main`           | Production  |
 | any other branch | Development |
 
-The pipeline runs these steps:
+The pipeline builds once and packages the result, then `deploy/activate.sh` puts it live on the server:
 
-1. `npm ci`
-2. Build the frontend.
-3. Rsync to the server.
-4. `npm run migrate`
-5. `pm2 reload access-control-backend`
-6. Reload nginx.
+1. Secret scan, `npm ci`, lint and build the frontend, then package `backend/` (without `node_modules`), `frontend/dist/` and `deploy/` with a checksum.
+2. On the server, the package is unpacked into `/var/www/Access-Control-deploy/releases/<id>`, with `shared/.env` and `shared/logs` linked into its `backend/`, and `npm ci --omit=dev` runs there.
+3. Production only: the database is backed up to `/var/www/Access-Control-deploy/backups/db` (the last 10 are kept).
+4. `npm run migrate`. A failed migration stops the deploy before anything is switched.
+5. `current` is switched to the new release and pm2 reloads `access-control-backend` from it (`deploy/ecosystem.config.cjs`).
+6. The API health check and the site (page, script and `/api/health` through nginx) are checked. If either fails, the previous release is put back.
+
+nginx serves `current/frontend/dist` and proxies `/api` to the backend. Migrations run while the previous release is still live, so they must suit it too (additive changes). To go back to an earlier release, run the Jenkins job with `ACTION=rollback` (empty `ROLLBACK_TO` = the release before the live one), or `deploy/rollback.sh /var/www/Access-Control-deploy [<release-id>]` on the server. A rollback doesn't undo migrations.
+
+On the dev server, `/var/www/Access-Control` is a git working copy for editing; deploys don't touch it.
 
 CORS and CSP allowed domains are set in `backend/src/core/middleware/security.middleware.js`. Update them when adding a new domain.
 

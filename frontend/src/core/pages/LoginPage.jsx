@@ -9,9 +9,6 @@ import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../context/ThemeContext';
 
 import { LightModeIcon, DarkModeIcon, ShieldIcon, WarningIcon } from '../components/common/Icons';
-const GOOGLE_CLIENT_ID =
-  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  '1078451955198-d59jvrlqk7c4krt6o89paij67f5iga0b.apps.googleusercontent.com';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
