@@ -45,6 +45,8 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+                // only the commit: a leftover build (frontend/dist) would be scanned and could be packaged
+                sh 'git clean -ffdx'
                 script {
                     def sha = sh(returnStdout: true, script: 'git rev-parse --short=7 HEAD').trim()
                     def ts = sh(returnStdout: true, script: 'date -u +%Y%m%d%H%M%S').trim()
