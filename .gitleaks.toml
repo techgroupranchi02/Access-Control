@@ -1,0 +1,12 @@
+# Secret scan settings (the Jenkins "Secret scan" stage runs gitleaks on every build).
+# Default rules, minus matches that are names, not secrets.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "registration form field key and data-seed names that look like API keys"
+regexTarget = "match"
+regexes = [
+  '''key\s*(===|:)\s*'certified_18_plus'$''',
+  '''seed_key"\s*:\s*"[a-z0-9-]+"$''',
+]
